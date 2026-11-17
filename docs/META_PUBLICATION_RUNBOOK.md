@@ -55,4 +55,14 @@ Pour rafraîchir ensuite les statistiques des publications déjà diffusées, co
 
 - `scripts/meta_readiness_check.php` : configuration et volumes, sans afficher les secrets.
 - `scripts/meta_publication_regression_check.php` : transitions de file en base, sans appel Meta.
+- Instagram conserve l’identifiant du conteneur pendant les relances. Il attend le statut `FINISHED`. Pour `ERROR` ou `EXPIRED`, vérifier le fichier et son URL avant de recréer la publication. Pour `PUBLISHED` sans identifiant de publication local, vérifier le compte Instagram avant de lancer un nouvel envoi.
+- Une tâche Publication planifiée reste en cours jusqu’à la confirmation de toutes les destinations de son envoi. La confirmation termine la tâche et débloque les étapes suivantes.
 - Une erreur Meta est conservée avec son code, sous-code et caractère temporaire pour rendre les reprises explicites.
+
+## Connexions LinkedIn et TikTok
+
+Dans **Comptes sociaux**, sélectionner le réseau et le client, préparer la connexion puis ouvrir **Connecter** sur la destination. L’autorisation s’effectue avec le compte à associer au client.
+
+- LinkedIn requiert `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET`. Activer Sign In with LinkedIn using OpenID Connect. Pour autoriser la publication texte d’un profil personnel, activer aussi Share on LinkedIn et accorder `w_member_social`. Enregistrer l’URI HTTPS configurée dans `LINKEDIN_REDIRECT_URI`.
+- TikTok requiert `TIKTOK_CLIENT_KEY` et `TIKTOK_CLIENT_SECRET`. Activer Login Kit et enregistrer l’URI HTTPS configurée dans `TIKTOK_REDIRECT_URI`. La liaison du profil utilise `user.info.basic`. La collecte vidéo utilise `video.list` lorsqu’il est accordé. La publication TikTok dépend du produit Content Posting API et d’un adaptateur de publication.
+- `php scripts/social-connectors-readiness.php` vérifie la présence des réglages sans afficher les secrets.

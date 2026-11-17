@@ -7,6 +7,24 @@
 <section class="panel social-account-panel">
  <div class="section-head"><div><h2>Destinations</h2><p>Classées par client et par réseau.</p></div><span class="status-pill"><?= count($connections) ?> compte(s)</span></div>
  <?php require dirname(__DIR__).'/social-publishing/destinations.php'; ?>
- <?php if($canManage): ?><details class="connect-form"><summary>+ Connecter Meta à un client</summary><form method="post"><input type="hidden" name="action" value="create"><input type="hidden" name="provider" value="facebook"><label>Client<select name="client_id" required><option value="">Sélectionner</option><?php foreach($clients as$c):?><option value="<?= (int)$c['id']?>"><?= $e($c['name'])?></option><?php endforeach?></select></label><label>Libellé interne<input name="account_label" required placeholder="Connexion Meta"></label><button class="button primary" type="submit">Préparer Meta</button><small>Facebook et les comptes Instagram liés seront proposés pendant OAuth.</small></form></details><?php endif ?>
+ <?php if ($canManage): ?>
+ <details class="connect-form">
+  <summary>+ Connecter un compte social</summary>
+  <form method="post">
+   <input type="hidden" name="action" value="create">
+   <label>Réseau<select name="provider" required>
+    <option value="facebook">Meta (Facebook et Instagram)</option>
+    <option value="linkedin">LinkedIn</option>
+    <option value="tiktok">TikTok</option>
+    <option value="youtube">YouTube</option>
+   </select></label>
+   <label>Client<select name="client_id" required><option value="">Sélectionner</option>
+    <?php foreach ($clients as $client): ?><option value="<?= (int) $client['id'] ?>"><?= $e($client['name']) ?></option><?php endforeach ?>
+   </select></label>
+   <label>Libellé interne<input name="account_label" required></label>
+   <button class="button primary" type="submit">Préparer la connexion</button>
+  </form>
+ </details>
+ <?php endif ?>
 </section>
 <script src="<?= $e(app_url('/public/assets/social-connections.js?v=3')) ?>"></script>

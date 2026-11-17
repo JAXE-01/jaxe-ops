@@ -59,6 +59,58 @@ foreach(['tpack_target'=>'targets','tpack_objective'=>'objectives','tpack_proble
 <script type="application/json" data-completion-initial><?= json_encode($contentRequirements,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?></script>
 <script src="<?= htmlspecialchars(app_url('/public/assets/content-completion.js')) ?>" defer></script>
 <?php require __DIR__.'/matrix-selector.php'; ?>
+<?php $editorialFileUrl = route_url('/calendrier/contenu/' . (int) $deliverable['id']); ?>
+<details class="panel"<?= !empty($editorialPreview) ? ' open' : '' ?>>
+    <summary>Importer ou exporter les contenus et briefs du mois</summary>
+    <p>Conservez les identifiants du modèle. Laissez une cellule vide pour garder la valeur actuelle ou saisissez [EFFACER] pour la supprimer. Dans les descriptifs, utilisez **texte** pour le gras.</p>
+    <div class="toolbar-actions">
+        <a class="button secondary" href="<?= htmlspecialchars($editorialFileUrl . '?editorial_file=modele') ?>">Modèle Excel</a>
+        <a class="button secondary" href="<?= htmlspecialchars($editorialFileUrl . '?editorial_file=export') ?>">Exporter en Excel</a>
+        <a class="button secondary" href="<?= htmlspecialchars($editorialFileUrl . '?editorial_file=modele&format=csv') ?>">Modèle CSV</a>
+        <a class="button secondary" href="<?= htmlspecialchars($editorialFileUrl . '?editorial_file=export&format=csv') ?>">Exporter en CSV</a>
+    </div>
+    <?php if ($canEdit): ?>
+        <form method="post" enctype="multipart/form-data" action="<?= htmlspecialchars($editorialFileUrl) ?>">
+            <input type="hidden" name="editorial_action" value="preview">
+            <label>Fichier Excel ou CSV <input type="file" name="editorial_file" accept=".xlsx,.csv" required></label>
+            <button type="submit">Prévisualiser</button>
+        </form>
+    <?php endif; ?>
+    <?php if (!empty($editorialPreview)): ?>
+        <h3>Aperçu des modifications</h3>
+        <?php if ($editorialPreview['errors']): ?>
+            <p>Corrigez les erreurs dans le fichier, puis chargez-le à nouveau.</p>
+            <ul>
+                <?php foreach ($editorialPreview['errors'] as $error): ?>
+                    <li><?= htmlspecialchars($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+        <?php if (!$editorialPreview['changes'] && !$editorialPreview['errors']): ?>
+            <p>Aucune modification détectée.</p>
+        <?php endif; ?>
+        <?php foreach ($editorialPreview['changes'] as $change): ?>
+            <details>
+                <summary><?= htmlspecialchars('#' . $change['livrable_id'] . ' · ' . $change['titre']) ?></summary>
+                <dl>
+                    <?php foreach (['contenu' => 'Contenu', 'brief' => 'Brief ou script'] as $section => $label): ?>
+                        <?php foreach ($change[$section] as $key => $value): ?>
+                            <dt><?= htmlspecialchars($label . ' · ' . str_replace('_', ' ', $key)) ?></dt>
+                            <dd style="white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4"><?= $value === '' ? 'Effacer la valeur' : ($key === 'description_publication' ? EditorialDescription::html($value) : htmlspecialchars($value)) ?></dd>
+                        <?php endforeach; ?>
+                    <?php endforeach; ?>
+                </dl>
+            </details>
+        <?php endforeach; ?>
+        <form method="post" action="<?= htmlspecialchars($editorialFileUrl) ?>">
+            <input type="hidden" name="preview_token" value="<?= htmlspecialchars($editorialPreview['token']) ?>">
+            <?php if ($editorialPreview['changes'] && !$editorialPreview['errors']): ?>
+                <button type="submit" name="editorial_action" value="confirm">Confirmer l’import</button>
+            <?php endif; ?>
+            <button type="submit" class="button secondary" name="editorial_action" value="cancel">Annuler l’aperçu</button>
+        </form>
+    <?php endif; ?>
+</details>
 <section class="panel content-history-panel">
     <div class="panel-head">
         <div>

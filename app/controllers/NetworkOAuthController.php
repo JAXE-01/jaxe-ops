@@ -37,7 +37,11 @@ class NetworkOAuthController extends Controller {
             if($provider==='linkedin'&&in_array('w_member_social',$scopes,true))$capabilities[]='publication texte';
             if($provider==='youtube')$capabilities[]='publication vidéo et collecte';
             if($provider==='tiktok'&&in_array('video.list',$scopes,true))$capabilities[]='collecte';
-            $this->flash('success','Compte '.$account['name'].' connecté'.($capabilities?' : '.implode(' et ',$capabilities).' activée(s).':'. Les produits complémentaires restent soumis à l’approbation du réseau.'));
+            $message = 'Compte ' . $account['name'] . ' connecté.';
+            if ($capabilities) {
+                $message .= ' Accès activés (' . implode(', ', $capabilities) . ').';
+            }
+            $this->flash('success', $message);
         } catch (Throwable $e) { $this->failure($e); }
         $this->redirect('/social-connection');
     }
@@ -48,8 +52,11 @@ class NetworkOAuthController extends Controller {
             $service=new NetworkOAuthService();
             $refresh=CryptoService::decrypt((string)($connection['refresh_token_encrypted']??''));
             $tokens=$service->refresh($connection['provider'],$refresh);
+            if (!isset($tokens['scope'])) {
+                $tokens['scope'] = implode(' ', (array) json_decode((string) ($connection['scopes_json'] ?? '[]'), true));
+            }
             $account=$service->account($connection['provider'],$tokens['access_token']);
-            $this->save($connection,$account,$tokens);
+            $this->save($connection,$account,$tokens, true);
             $this->flash('success','Accès renouvelé et compte vérifié.');
         } catch (Throwable $e) { $this->failure($e); }
         $this->redirect('/social-connection');
@@ -62,7 +69,7 @@ class NetworkOAuthController extends Controller {
         TenantGuard::assertClient((int)$row['client_id']);
         return $row;
     }
-    private function save(array $connection,array $account,array $tokens): void {
+    private function save(array $connection,array $account,array $tokens, bool $refreshing = false): void {
         $access=NetworkOAuthService::encrypt($tokens['access_token']);
         $refresh=!empty($tokens['refresh_token'])?NetworkOAuthService::encrypt((string)$tokens['refresh_token']):null;
         $expires=isset($tokens['expires_in']) && (int)$tokens['expires_in']>0?date('Y-m-d H:i:s',time()+(int)$tokens['expires_in']):null;
@@ -78,7 +85,7 @@ class NetworkOAuthController extends Controller {
             if ($duplicate->fetchColumn()) throw new RuntimeException('Compte déjà rattaché. Actualisez les droits de sa connexion existante.');
             $stmt=$pdo->prepare("UPDATE social_connections SET external_account_id=:external,account_label=:label,account_type=:type,access_token_encrypted=:access,refresh_token_encrypted=:refresh,token_expires_at=:expires,scopes_json=:scopes,metadata_json=:metadata,status='Connected',last_validated_at=NOW(),connected_by=:user WHERE id=:id AND tenant_id=:tenant");
             $publishing=($connection['provider']==='linkedin'&&in_array('w_member_social',$scopes,true))||($connection['provider']==='youtube'&&in_array('https://www.googleapis.com/auth/youtube.upload',$scopes,true));$analytics=$connection['provider']==='youtube'||($connection['provider']==='tiktok'&&in_array('video.list',$scopes,true))||($connection['provider']==='linkedin'&&in_array('r_member_social',$scopes,true));
-            $stmt->execute(['external'=>$account['id'],'label'=>$account['name'],'type'=>$account['type'],'access'=>$access,'refresh'=>$refresh??($current['refresh_token_encrypted']??null),'expires'=>$expires,'scopes'=>json_encode($scopes),'metadata'=>json_encode(['oauth_connection_only'=>false,'analytics_enabled'=>$analytics,'publishing_enabled'=>$publishing,'profile_image_url'=>$account['picture_url']??''],JSON_UNESCAPED_SLASHES),'user'=>(int)$this->currentUser()['id'],'id'=>$connection['id'],'tenant'=>TenantGuard::tenantId()]);
+            $stmt->execute(['external'=>$account['id'],'label'=>$account['name'],'type'=>$account['type'],'access'=>$access,'refresh'=>$refresh??($refreshing ? ($current['refresh_token_encrypted']??null) : null),'expires'=>$expires,'scopes'=>json_encode($scopes),'metadata'=>json_encode(['oauth_connection_only'=>!$analytics&&!$publishing,'analytics_enabled'=>$analytics,'publishing_enabled'=>$publishing,'profile_image_url'=>$account['picture_url']??''],JSON_UNESCAPED_SLASHES),'user'=>(int)$this->currentUser()['id'],'id'=>$connection['id'],'tenant'=>TenantGuard::tenantId()]);
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     }

@@ -39,6 +39,12 @@ check(fails(fn()=>NetworkOAuthService::scopes('tiktok')),'TikTok basic scope req
 $config['TIKTOK_OAUTH_SCOPES']='user.info.basic,video.publish';
 check(fails(fn()=>NetworkOAuthService::scopes('tiktok')),'TikTok unimplemented scope rejected');
 unset($config['TIKTOK_OAUTH_SCOPES']);
+$profileOnly = new NetworkOAuthService(fn() => ['access_token' => 'profile-token', 'scope' => 'openid profile']);
+check($profileOnly->exchange('linkedin', 'code', NetworkOAuthService::callbackUrl('linkedin'))['scope'] === 'openid profile', 'LinkedIn identity can connect without posting permission');
+$config['TIKTOK_OAUTH_SCOPES']='user.info.basic,video.list';
+$profileOnly = new NetworkOAuthService(fn() => ['access_token' => 'profile-token', 'scope' => 'user.info.basic']);
+check($profileOnly->exchange('tiktok', 'code', NetworkOAuthService::callbackUrl('tiktok'))['scope'] === 'user.info.basic', 'TikTok identity can connect without analytics permission');
+unset($config['TIKTOK_OAUTH_SCOPES']);
 check(fails(fn()=>NetworkOAuthService::definition('evil')),'provider allowlist');
 $config['YOUTUBE_REDIRECT_URI']='http://example.test/callback';
 check(fails(fn()=>NetworkOAuthService::callbackUrl('youtube')),'reject http');

@@ -549,7 +549,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                         <article class="detail-card"><span class="detail-label">Plan de tournage</span><div class="detail-value"><?= nl2br(htmlspecialchars((string) ($brief['plan_script'] ?? '—'))) ?></div></article>
                         <article class="detail-card detail-card-wide"><span class="detail-label">Script</span><div class="detail-value"><?= nl2br(htmlspecialchars((string) ($brief['texte_script'] ?? '—'))) ?></div></article>
                     <?php else: ?>
-                        <article class="detail-card detail-card-wide"><span class="detail-label">Descriptif de publication</span><div class="detail-value"><?= nl2br(htmlspecialchars((string) ($brief['description_publication'] ?? '—'))) ?></div></article>
+                        <article class="detail-card detail-card-wide"><span class="detail-label">Descriptif de publication</span><div class="detail-value" style="white-space: pre-wrap; tab-size: 4"><?= EditorialDescription::html((string) ($brief['description_publication'] ?? '—')) ?></div></article>
                     <?php endif; ?>
                     <?php if (trim((string) ($brief['informations_complementaires'] ?? '')) !== ''): ?><article class="detail-card detail-card-accent"><span class="detail-label">Consignes supplémentaires</span><div class="detail-value"><?= nl2br(htmlspecialchars((string) $brief['informations_complementaires'])) ?></div></article><?php endif; ?>
                 </div>
@@ -707,6 +707,26 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                         <label for="brief-description-publication">Descriptif publication</label>
                         <div class="text-toolbar" role="toolbar" aria-label="Mise en forme du descriptif"><button type="button" data-text-style="bold" title="Gras"><b>B</b></button><button type="button" data-text-style="italic" title="Italique"><i>I</i></button><button type="button" data-text-style="boldItalic" title="Gras italique"><b><i>BI</i></b></button><button type="button" data-text-style="mono" title="Monospace">M</button><span data-char-count>0 caractères</span></div>
                         <textarea id="brief-description-publication" name="description_publication" rows="7" placeholder="Rédigez la légende, les mentions et les hashtags…"><?= htmlspecialchars((string) ($brief['description_publication'] ?? '')) ?></textarea>
+                        <small>Sélectionnez le texte à mettre en gras. Le gras est enregistré sous la forme **texte**.</small>
+                        <span class="toolbar-actions">
+                            <button type="button" class="button secondary" data-description-insert="bold">Gras</button>
+                            <button type="button" class="button secondary" data-description-insert="tab">Tabulation</button>
+                        </span>
+                        <script>
+                            document.currentScript.previousElementSibling.addEventListener('click', (event) => {
+                                const action = event.target.closest('[data-description-insert]')?.dataset.descriptionInsert;
+                                if (!action) return;
+                                const field = document.getElementById('brief-description-publication');
+                                const start = field.selectionStart;
+                                const end = field.selectionEnd;
+                                const selected = field.value.slice(start, end);
+                                const replacement = action === 'bold' ? '**' + selected + '**' : '\t' + selected;
+                                field.setRangeText(replacement, start, end, 'end');
+                                field.focus();
+                                if (action === 'bold' && start === end) field.setSelectionRange(start + 2, start + 2);
+                                field.dispatchEvent(new Event('input', { bubbles: true }));
+                            });
+                        </script>
                         <div class="hashtag-row"><input type="text" data-hashtags placeholder="marketing, conseil, produit"><button class="button secondary" type="button" data-add-hashtags>Ajouter les hashtags</button></div>
                         <div class="caption-preview"><span>Aperçu publication</span><p data-caption-preview></p></div>
                     </div>
@@ -965,13 +985,13 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
             <?php if ($isPublicationTask): ?>
                 <?php
                 $publicationDescription = '';
-                foreach ([$brief['description_publication'] ?? '', $task['contenu_message'] ?? '', $brief['details_message'] ?? '', $task['notes'] ?? ''] as $descriptionCandidate) {
+                foreach ([EditorialDescription::plain((string) ($brief['description_publication'] ?? '')), $task['contenu_message'] ?? '', $brief['details_message'] ?? '', $task['notes'] ?? ''] as $descriptionCandidate) {
                     if (trim((string) $descriptionCandidate) !== '') { $publicationDescription = trim((string) $descriptionCandidate); break; }
                 }
                 ?>
                 <article class="detail-card publication-caption-confirmation" style="grid-column:1/-1">
                     <span class="detail-label">Descriptif de publication — dernière vérification</span>
-                    <div class="detail-value"><?= $publicationDescription !== '' ? nl2br(htmlspecialchars($publicationDescription)) : 'Aucun descriptif renseigné dans le brief.' ?></div>
+                    <div class="detail-value" style="white-space: pre-wrap; tab-size: 4"><?= $publicationDescription !== '' ? htmlspecialchars($publicationDescription) : 'Aucun descriptif renseigné dans le brief.' ?></div>
                     <div class="mini-text">Ce texte provient du brief et sera utilisé pour la publication. Toute correction du brief met aussi à jour les publications planifiées non encore diffusées.</div>
                 </article>
                 <input type="hidden" name="publication_entry_id" value="<?= htmlspecialchars((string) ($latestPublication['id'] ?? '')) ?>">

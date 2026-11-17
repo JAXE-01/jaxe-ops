@@ -19,9 +19,16 @@ class NetworkOAuthService {
         $raw=trim((string)config_env_value($envKey,implode(',',$defaults)));
         $requested=array_values(array_unique(array_filter(preg_split('/[\s,]+/',$raw,-1,PREG_SPLIT_NO_EMPTY))));
         $allowed=$provider==='tiktok'?['user.info.basic','user.info.profile','user.info.stats','video.list']:['openid','profile','email','w_member_social','r_member_social'];
-        $required=$provider==='tiktok'?['user.info.basic']:['openid','profile'];
+        $required=self::identityScopes($provider);
         if(!$requested||array_diff($requested,$allowed)||array_diff($required,$requested))throw new RuntimeException($envKey.' contient des permissions invalides ou omet les permissions de base.');
         return$requested;
+    }
+    private static function identityScopes(string $provider): array {
+        return match ($provider) {
+            'tiktok' => ['user.info.basic'],
+            'linkedin' => ['openid', 'profile'],
+            default => self::scopes($provider),
+        };
     }
     public static function callbackUrl(string $provider): string {
         self::definition($provider);
@@ -58,7 +65,7 @@ class NetworkOAuthService {
         if (isset($data['token_type']) && strcasecmp((string)$data['token_type'],'Bearer')!==0) throw new RuntimeException('Type de jeton non pris en charge.');
         if (isset($data['scope'])) {
             $scopes = preg_split('/[ ,]+/', trim((string)$data['scope']), -1, PREG_SPLIT_NO_EMPTY);
-            if (array_diff(self::scopes($provider), $scopes)) throw new RuntimeException('Permissions requises refusées. Reconnectez et autorisez les accès demandés.');
+            if (array_diff(self::identityScopes($provider), $scopes)) throw new RuntimeException('Permissions de profil refusées. Reconnectez et autorisez l’accès au profil.');
         }
         return $data;
     }

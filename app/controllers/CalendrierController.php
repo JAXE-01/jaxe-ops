@@ -390,6 +390,14 @@ class CalendrierController extends Controller {
 
         $this->assertWorkspaceCapability($workspace,'content',$this->isPost());
         $returnTo = $this->resolveCalendarReturn($workspace['projet_id'], $workspace['periode_mois'] ?? null);
+        if (isset($_GET['editorial_file']) || isset($_POST['editorial_action'])) {
+            try {
+                $this->transferEditorialFile($workspace, $currentUser ?? []);
+            } catch (RuntimeException $exception) {
+                $this->flash('error', $exception->getMessage());
+            }
+            $this->redirect('/calendrier/contenu/' . (int) $deliverableId);
+        }
         $campaignOptions = (new CrudModel(ModuleRegistry::get('campagne')))->getRelationOptions('campagne');
         $personaOptions = $this->calendrierModel->getPersonaOptionsByClient(
             (int) ($workspace['client_id'] ?? 0),
@@ -496,6 +504,7 @@ class CalendrierController extends Controller {
             'editorialUserOptions' => $editorialUserOptions,
             'contentObjectiveOptions' => $contentObjectiveOptions,
             'canEditContentSetup' => $canEdit,
+            'editorialPreview' => $canEdit ? $this->editorialPreview($workspace, $currentUser ?? []) : null,
             'canManagerInvalidate' => $canManagerInvalidate,
             'monthStart' => $monthStart,
             'monthEnd' => $monthEnd,
@@ -621,7 +630,7 @@ class CalendrierController extends Controller {
 
                     [$briefPayload, $deliverablePayload, $taskPayload] = $this->buildDeliverablePayload($deliverable, ($task['type_tache'] ?? '') === 'Script');
                     $this->calendrierModel->saveDeliverableBrief((int) $deliverable['id'], $briefPayload, $deliverablePayload);
-                    (new SocialPublishingModel())->syncPendingCaptionForContent((int) ($briefPayload['contenu_id'] ?? 0), (string) ($briefPayload['description_publication'] ?? ''));
+                    (new SocialPublishingModel())->syncPendingCaptionForContent((int) ($briefPayload['contenu_id'] ?? 0), EditorialDescription::plain($briefPayload['description_publication']));
                     if ($taskPayload !== null) {
                         $this->calendrierModel->saveTaskWorkflow((int) $taskPayload['id'], $taskPayload['update']);
                         if ($taskPayload['update']['statut'] === 'Terminee') {
@@ -640,9 +649,9 @@ class CalendrierController extends Controller {
                     if ($publicationAction !== '' && !$isInlineAutosave) {
                         $this->calendrierModel->setTaskStatus((int) $taskId, 'En cours');
                         $this->executeTaskPublicationAction($task, $publicationAction);
-                        $_POST['statut'] = 'Terminee';
+                        $_POST['statut'] = $publicationAction === 'now' ? 'Terminee' : 'En cours';
                     } elseif (($task['type_tache'] ?? '') === 'Publication' && !$isInlineAutosave) {
-                        $_POST['statut'] = 'En cours';
+                        $_POST['statut'] = ($task['statut'] ?? '') === 'Terminee' ? 'Terminee' : 'En cours';
                     }
                     $payload = $this->buildTaskPayload($task);
 
@@ -923,6 +932,215 @@ class CalendrierController extends Controller {
         $this->redirect('/calendrier');
     }
 
+    private function editorialFileFields(): array {
+        return [
+            'contenu' => ['sujet', 'message', 'objectif_publication', 'cible_libre', 'tpack_target',
+                'tpack_objective', 'tpack_problem', 'tpack_product', 'tpack_format', 'tpack_cta', 'tpack_platform', 'tpack_hook'],
+            'brief' => ['titre_brief', 'details_message', 'informations_complementaires', 'cta',
+                'recommandation_design', 'description_publication', 'hook_video', 'plan_script', 'texte_script', 'instructions_visuelles'],
+        ];
+    }
+
+    private function transferEditorialFile(array $workspace, array $user): void {
+        $db = Database::getConnection();
+        $fields = $this->editorialFileFields();
+        $planId = (int) $workspace['plan_mensuel_id'];
+        if (!$this->isPost()) {
+            $mode = $_GET['editorial_file'];
+            if (!in_array($mode, ['modele', 'export'], true)) {
+                throw new RuntimeException('Téléchargement inconnu.');
+            }
+            $stmt = $db->prepare('SELECT id FROM livrable_items WHERE plan_mensuel_id = ? ORDER BY id');
+            $stmt->execute([$planId]);
+            $rows = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                if (!$item) {
+                    continue;
+                }
+                $taskType = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
+                $task = $item['taskMap'][$taskType] ?? null;
+                if (!$task || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) {
+                    continue;
+                }
+                $row = ['livrable_id' => (int) $id, 'titre' => $item['titre']];
+                foreach ($fields as $section => $keys) {
+                    foreach ($keys as $key) {
+                        $value = $section === 'brief'
+                            ? ($item['brief'][$key] ?? '')
+                            : ($item['contenu_' . $key] ?? $item[$key] ?? '');
+                        $row[$section][$key] = $mode === 'modele' ? null : (string) $value;
+                    }
+                }
+                $rows[] = $row;
+            }
+            $format = $_GET['format'] ?? 'xlsx';
+            if (!in_array($format, ['xlsx', 'csv'], true)) {
+                throw new RuntimeException('Format de téléchargement inconnu.');
+            }
+            EditorialSpreadsheet::download($format, $planId, $rows, $fields, $mode);
+            exit;
+        }
+
+        if (!$this->canManageContentSetup($user)) {
+            throw new RuntimeException('Vous ne pouvez pas modifier les fiches contenu.');
+        }
+        $action = $_POST['editorial_action'];
+        if ($action === 'cancel') {
+            unset($_SESSION['editorial_preview']);
+            return;
+        }
+        if ($action === 'preview') {
+            unset($_SESSION['editorial_preview']);
+            $file = $_FILES['editorial_file'] ?? [];
+            $format = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+            if (!in_array($format, ['xlsx', 'csv'], true) || ($file['error'] ?? null) !== UPLOAD_ERR_OK
+                || $file['size'] > 2 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) {
+                throw new RuntimeException('Sélectionnez un fichier Excel (.xlsx) ou CSV de 2 Mo maximum.');
+            }
+            [$rows, $errors] = EditorialSpreadsheet::read($file['tmp_name'], $format, $planId, $fields);
+            [$changes, $validationErrors] = $this->editorialChanges($rows, $workspace, $user);
+            $_SESSION['editorial_preview'] = [
+                'token' => bin2hex(random_bytes(24)),
+                'user' => (int) ($user['id'] ?? 0),
+                'plan' => $planId,
+                'project' => (int) $workspace['projet_id'],
+                'expires' => time() + 1800,
+                'changes' => $changes,
+                'errors' => array_merge($errors, $validationErrors),
+            ];
+            return;
+        }
+        $preview = $this->editorialPreview($workspace, $user);
+        $token = $_POST['preview_token'] ?? null;
+        if ($action !== 'confirm' || !$preview || !is_string($token) || !hash_equals($preview['token'], $token)
+            || $preview['errors'] || !$preview['changes']) {
+            throw new RuntimeException('Préparez un aperçu valide avant de confirmer.');
+        }
+        $originalPost = $_POST;
+        $db->beginTransaction();
+        try {
+            [$freshChanges, $errors] = $this->editorialChanges($preview['changes'], $workspace, $user);
+            if ($errors || $freshChanges !== $preview['changes']) {
+                unset($_SESSION['editorial_preview']);
+                throw new RuntimeException('Les données ou les accès ont changé. Préparez un nouvel aperçu.');
+            }
+            foreach ($freshChanges as $values) {
+                $id = $values['livrable_id'];
+                $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                if ($values['contenu']) {
+                    $_POST = $values['contenu'];
+                    [$month, $content] = $this->buildContentWorkspacePayload($item);
+                    $this->calendrierModel->saveContentWorkspace($id, $month, $content);
+                    $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                }
+                if ($values['brief']) {
+                    $isVideo = $item['type_livrable'] === 'Video';
+                    $task = $item['taskMap'][$isVideo ? 'Script' : 'Brief'] ?? null;
+                    $task = $task ? $this->calendrierModel->getTaskWorkspace((int) $task['id'], $user) : null;
+                    if (!$task || $this->isClienteleUser()) {
+                        throw new RuntimeException('Brief ou script inaccessible : ' . $id);
+                    }
+                    $existing = $item['brief'] ?? [];
+                    $_POST = array_replace($existing, $values['brief']);
+                    $_POST['page_messages'] = array_column((array) ($existing['pages_carrousel'] ?? []), 'message');
+                    [$brief, $deliverable] = $this->buildDeliverablePayload($item, $isVideo);
+                    $this->calendrierModel->saveDeliverableBrief($id, $brief, $deliverable);
+                    if (array_key_exists('description_publication', $values['brief'])) {
+                        (new SocialPublishingModel())->syncPendingCaptionForContent(
+                            (int) ($brief['contenu_id'] ?? 0), EditorialDescription::plain($brief['description_publication'])
+                        );
+                    }
+                }
+                PipelineService::syncContentStatusByDeliverable($id);
+            }
+            $calendar = $this->calendrierModel->syncPlanCalendarTaskStatus($planId);
+            if (!empty($calendar['became_completed']) && !empty($calendar['id'])) {
+                PipelineService::unlockChildren((int) $calendar['id']);
+            }
+            PipelineService::syncContentReadinessForPlan($planId);
+            $db->commit();
+            unset($_SESSION['editorial_preview']);
+            $this->flash('success', count($freshChanges) . ' livrable(s) mis à jour.');
+        } catch (Throwable $exception) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if ($exception instanceof PDOException) {
+                error_log($exception->getMessage());
+                throw new RuntimeException('Import annulé. Vérifiez la longueur et le format des champs.');
+            }
+            throw $exception;
+        } finally {
+            $_POST = $originalPost;
+        }
+    }
+
+    private function editorialPreview(array $workspace, array $user): ?array {
+        $preview = $_SESSION['editorial_preview'] ?? null;
+        if (!$preview || $preview['expires'] < time()
+            || $preview['user'] !== (int) ($user['id'] ?? 0)
+            || $preview['plan'] !== (int) $workspace['plan_mensuel_id']
+            || $preview['project'] !== (int) $workspace['projet_id']) {
+            return null;
+        }
+        return $preview;
+    }
+
+    private function editorialChanges(array $rows, array $workspace, array $user): array {
+        $changes = [];
+        $errors = [];
+        foreach ($rows as $row) {
+            $id = $row['livrable_id'];
+            if (!$row['contenu'] && !$row['brief']) {
+                continue;
+            }
+            $item = $this->calendrierModel->getContentWorkspace($id, $user);
+            if (!$item || (int) $item['plan_mensuel_id'] !== (int) $workspace['plan_mensuel_id']
+                || (int) $item['projet_id'] !== (int) $workspace['projet_id']) {
+                $errors[] = "Livrable $id hors du calendrier ou inaccessible.";
+                continue;
+            }
+            if ($row['brief']) {
+                $type = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
+                $task = $item['taskMap'][$type] ?? null;
+                if (!$task || $this->isClienteleUser()
+                    || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) {
+                    $errors[] = "Brief ou script inaccessible pour le livrable $id.";
+                    continue;
+                }
+            }
+            $change = ['livrable_id' => $id, 'titre' => $item['titre'], 'contenu' => [], 'brief' => [], 'avant' => []];
+            foreach (['contenu', 'brief'] as $section) {
+                foreach ($row[$section] as $key => $value) {
+                    $current = $section === 'brief'
+                        ? ($item['brief'][$key] ?? '')
+                        : ($item['contenu_' . $key] ?? $item[$key] ?? '');
+                    if ($key !== 'description_publication') {
+                        $value = trim($value);
+                    }
+                    $limit = [
+                        'titre_brief' => 190, 'cta' => 190, 'hook_video' => 255,
+                        'tpack_target' => 180, 'tpack_objective' => 180, 'tpack_product' => 180,
+                        'tpack_format' => 180, 'tpack_problem' => 255, 'tpack_cta' => 255,
+                        'tpack_hook' => 255, 'tpack_platform' => 120,
+                    ][$key] ?? null;
+                    if ($limit !== null && mb_strlen($value) > $limit) {
+                        $errors[] = "Livrable $id, $key : $limit caractères maximum.";
+                    }
+                    if ((string) $current !== $value) {
+                        $change[$section][$key] = $value;
+                        $change['avant'][$section][$key] = (string) $current;
+                    }
+                }
+            }
+            if ($change['contenu'] || $change['brief']) {
+                $changes[] = $change;
+            }
+        }
+        return [$changes, $errors];
+    }
+
     private function buildContentWorkspacePayload(array $workspace) {
         $monthlyPayload = [
             'contexte_mois' => trim((string) ($_POST['contexte_mois'] ?? $workspace['contexte_mois'] ?? '')),
@@ -1104,7 +1322,7 @@ class CalendrierController extends Controller {
 
         $brief = is_array($task['brief'] ?? null) ? $task['brief'] : [];
         $caption = '';
-        foreach ([$brief['description_publication'] ?? '', $task['contenu_message'] ?? '', $brief['details_message'] ?? '', $task['notes'] ?? ''] as $candidateCaption) {
+        foreach ([EditorialDescription::plain((string) ($brief['description_publication'] ?? '')), $task['contenu_message'] ?? '', $brief['details_message'] ?? '', $task['notes'] ?? ''] as $candidateCaption) {
             if (trim((string) $candidateCaption) !== '') { $caption = trim((string) $candidateCaption); break; }
         }
         if ($caption === '') {
@@ -1114,13 +1332,16 @@ class CalendrierController extends Controller {
         $availableConnections = $publishing->publishableConnectionsForProject((int) ($task['client_id'] ?? 0), (int) ($task['projet_id'] ?? 0));
         $selectedConnectionMap = array_fill_keys($connectionIds, true);
         $needsInstagramJpeg = false;
+        $needsMedia = false;
         foreach ($availableConnections as $availableConnection) {
-            if (isset($selectedConnectionMap[(int) $availableConnection['id']]) && ($availableConnection['provider'] ?? '') === 'instagram') {
-                $needsInstagramJpeg = true;
-                break;
+            if (!isset($selectedConnectionMap[(int) $availableConnection['id']])) {
+                continue;
             }
+            $provider = $availableConnection['provider'];
+            $needsMedia = $needsMedia || $provider !== 'linkedin';
+            $needsInstagramJpeg = $needsInstagramJpeg || $provider === 'instagram';
         }
-        $mediaUrl = $this->resolveTaskPublicationMediaUrl($task, $needsInstagramJpeg);
+        $mediaUrl = $needsMedia ? $this->resolveTaskPublicationMediaUrl($task, $needsInstagramJpeg) : '';
         $publicationId = $publishing->createPublication([
             'client_id' => (int) ($task['client_id'] ?? 0),
             'project_id' => (int) ($task['projet_id'] ?? 0),
@@ -1207,7 +1428,7 @@ class CalendrierController extends Controller {
                 }
             }
 
-            if ($needsInstagramJpeg && !in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+            if ($needsInstagramJpeg && !in_array($extension, ['jpg', 'jpeg'], true)) {
                 continue;
             }
             $scheme = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
@@ -1350,7 +1571,7 @@ class CalendrierController extends Controller {
             'informations_complementaires' => trim((string) ($_POST['informations_complementaires'] ?? '')),
             'cta' => trim((string) ($_POST['cta'] ?? '')),
             'recommandation_design' => trim((string) ($_POST['recommandation_design'] ?? '')),
-            'description_publication' => trim((string) ($_POST['description_publication'] ?? '')),
+            'description_publication' => (string) ($_POST['description_publication'] ?? ''),
             'hook_video' => trim((string) ($_POST['hook_video'] ?? '')),
             'plan_script' => trim((string) ($_POST['plan_script'] ?? '')),
             'pages_carrousel' => $pages,
