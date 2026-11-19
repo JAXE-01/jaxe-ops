@@ -24,16 +24,12 @@ class AuthController extends Controller {
 
             if ($user && password_verify($password, $user['password'])) {
                 $security->record(true);
-                session_regenerate_id(true);
-                $_SESSION['user'] = [
-                    'id' => $user['id'],
-                    'nom' => $user['nom'],
-                    'email' => $user['email'],
-                    'role' => $user['role'],
-                    'secondary_roles' => $user['secondary_roles'] ?? '',
-                    'roles' => UserRoles::extractRoles($user)
-                ];
-                TenantContext::resolveForUser($_SESSION['user']);
+                RememberLogin::establishSession($user);
+                if (($_POST['remember'] ?? '') === '1') {
+                    RememberLogin::issue($user);
+                } else {
+                    RememberLogin::forget();
+                }
                 $this->flash('success', 'Connexion reussie.');
                 $this->redirect($this->getDefaultAuthorizedPath());
             }
@@ -47,6 +43,7 @@ class AuthController extends Controller {
     }
 
     public function logout() {
+        RememberLogin::forget();
         unset($_SESSION['user'], $_SESSION['workspace_mode'], $_SESSION['social_oauth'], $_SESSION['social_oauth_selection']);
         TenantContext::clear();
         session_regenerate_id(true);

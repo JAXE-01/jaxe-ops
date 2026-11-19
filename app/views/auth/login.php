@@ -10,7 +10,7 @@
         <p class="premium-auth-lead">Accédez à votre organisation et reprenez votre travail là où vous l'avez laissé.</p>
         <label><span>Adresse e-mail</span><input type="email" name="email" required autocomplete="email" placeholder="vous@entreprise.com"></label>
         <label><span>Mot de passe</span><span class="password-control"><input id="login-password" type="password" name="password" required autocomplete="current-password" placeholder="Votre mot de passe"><button type="button" data-password-toggle>Afficher</button></span></label>
-        <div class="premium-auth-options"><label><input type="checkbox" name="remember" value="1"><span>Rester connecté</span></label><a href="<?= htmlspecialchars(route_url('/password-reset/request')) ?>">Compte ou mot de passe oublié ?</a></div>
+        <div class="premium-auth-options"><label><input type="checkbox" name="remember" value="1"><span>Rester connecté pendant 90 jours</span></label><a href="<?= htmlspecialchars(route_url('/password-reset/request')) ?>">Compte ou mot de passe oublié ?</a></div>
         <button class="premium-auth-submit" type="submit">Se connecter <span>→</span></button>
         <p class="premium-auth-switch">Nouveau sur Strax ? <a href="<?= htmlspecialchars(route_url('/public/register')) ?>">Créer votre espace</a></p><p class="premium-auth-security">Connexion protégée et tentatives surveillées.</p>
     </form></section>

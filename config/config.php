@@ -241,7 +241,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
-$publicBaseUrl = rtrim(dirname($scriptName), '/');
+$publicBaseUrl = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
 $appBaseUrl = preg_replace('#/public$#', '', $publicBaseUrl);
 
 define('PUBLIC_BASE_URL', $publicBaseUrl === '/' ? '' : $publicBaseUrl);

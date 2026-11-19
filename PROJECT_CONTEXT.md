@@ -1,5 +1,7 @@
 # Contexte du projet
 
+La connexion persistante autorise un retour pendant 90 jours sur l’appareil. Cookie HttpOnly, jeton aléatoire avec empreinte en base, révocation à la déconnexion et contrôle du statut actif et du mot de passe lors de la restauration.
+
 Jaxe Ops centralise le travail éditorial des agences et équipes de communication. Le parcours relie clients, projets et campagnes aux calendriers mensuels, fiches contenu, briefs ou scripts, production, validation, publication et reporting.
 
 L’application PHP MVC s’appuie sur MySQL ou MariaDB. Les fiches et briefs se gèrent depuis les livrables du calendrier projet. Le [README](README.md) décrit l’installation et les migrations.
