@@ -513,7 +513,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
             </div>
             <a class="button secondary" href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . $task['livrable_item_id'])) ?>">Fiche contenu</a>
         </div>
-        <div class="panel stack-panel">
+        <div class="panel stack-panel context-section context-section-content">
             <div class="panel-head">
                 <div>
                     <h3>Objet contenu</h3>
@@ -533,7 +533,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
         </div>
 
         <?php if ($showBriefExisting): ?>
-            <div class="panel stack-panel">
+            <div class="panel stack-panel context-section context-section-brief">
                 <div class="panel-head">
                     <div>
                         <h3><?= (($deliverable['type_livrable'] ?? '') === 'Video') ? 'Brief vidéo et script' : 'Brief créatif' ?></h3>
@@ -579,7 +579,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
         <?php endif; ?>
 
         <?php if ($showDeliverableExisting && $deliverable): ?>
-            <div class="panel stack-panel">
+            <div class="panel stack-panel context-section context-section-deliverable">
                 <div class="panel-head">
                     <div>
                         <h3>Livrable associe</h3>
@@ -598,7 +598,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
         <?php endif; ?>
 
         <?php if ($showValidationExisting): ?>
-            <div class="panel stack-panel">
+            <div class="panel stack-panel context-section context-section-validation">
                 <div class="panel-head">
                     <div>
                         <h3>Statuts de validation</h3>
@@ -617,7 +617,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
         <?php endif; ?>
 
         <?php if ($showPublicationExisting): ?>
-            <div class="panel stack-panel">
+            <div class="panel stack-panel context-section context-section-publication">
                 <div class="panel-head">
                     <div>
                         <h3>Etat de publication</h3>
@@ -634,7 +634,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
         <?php endif; ?>
 
         <?php if ($showResultExisting): ?>
-            <div class="panel stack-panel">
+            <div class="panel stack-panel context-section context-section-results">
                 <div class="panel-head">
                     <div>
                         <h3>Stat du contenu</h3>

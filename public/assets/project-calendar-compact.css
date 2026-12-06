@@ -461,6 +461,24 @@ html {
   border-radius: 10px;
   box-shadow: none;
 }
+.task-existing-context .context-section {
+  border: 1px solid var(--context-border) !important;
+  border-left: 4px solid var(--context-accent) !important;
+  background: var(--context-bg) !important;
+}
+.task-existing-context .context-section-content { --context-bg: #eff6ff; --context-border: #c8def6; --context-accent: #3978b8; }
+.task-existing-context .context-section-brief {
+  --context-bg: #fff8df;
+  --context-border: #f0d47a;
+  --context-accent: #e2a400;
+  box-shadow: 0 5px 16px rgba(164, 119, 0, .12) !important;
+}
+.task-existing-context .context-section-brief > .panel-head h3 { color: #805700; }
+.task-existing-context .context-section-brief .detail-card { background: #fffdf5 !important; border-color: #f1dfa0 !important; }
+.task-existing-context .context-section-deliverable { --context-bg: #f4f0ff; --context-border: #d8cbf5; --context-accent: #8364bd; }
+.task-existing-context .context-section-validation { --context-bg: #eef8f0; --context-border: #c7e4ce; --context-accent: #4a9360; }
+.task-existing-context .context-section-publication { --context-bg: #eaf8f7; --context-border: #bfe2df; --context-accent: #348a83; }
+.task-existing-context .context-section-results { --context-bg: #f3f4f8; --context-border: #d9dce6; --context-accent: #737d96; }
 .task-existing-context .panel-head {
   margin-bottom: 6px !important;
 }
