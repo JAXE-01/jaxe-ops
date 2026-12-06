@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Fiabiliser le statut des briefs importés, permettre leur validation groupée et garder à jour le compteur de complétion pendant l’autosauvegarde.
+Réduire la rétention des fichiers éditoriaux et revoir le workflow des carrousels comme un ensemble de sous-visuels.
 
 ## Objectif
 
-Après import, synchroniser le statut du brief et sa tâche de workflow selon le rôle de l’importateur et la règle d’approbation du projet. Proposer l’approbation groupée des briefs. Maintenir l’indicateur de complétion à jour après autosauvegarde.
+Supprimer les fichiers source PSD/PSB après 30 jours, réduire les images des contenus publiés en vignettes après 60 jours, et donner à chaque page de carrousel son propre brief et son export associé.
 
 ## Travail réalisé
 
@@ -28,6 +28,11 @@ Après import, synchroniser le statut du brief et sa tâche de workflow selon le
 - Ajout des briefs en attente à l’écran Validations en masse; validation/refus synchronise le statut du brief et de sa tâche.
 - La libération des tâches enfants respecte désormais l’état du parent et traverse les étapes déjà terminées.
 - L’autosauvegarde renvoie les exigences recalculées depuis les données relues en base; le panneau met à jour compteur et progression sans rechargement.
+- Ajout du service de rétention `EditorialAssetRetentionService` et de sa commande CLI; le mode par défaut est aperçu. `--apply` purge les PSD/PSB de plus de 30 jours et remplace les images publiées de plus de 60 jours par une vignette 480 px, conservant les liens des publications. Les images de contenus non publiés restent intactes.
+- Mise à jour des références de fichiers en base pendant la rétention; les chemins hors du dossier éditorial calendrier ne sont pas traités.
+- Refonte des pages de carrousel en sous-visuels avec format, titre, détails, CTA, informations complémentaires et recommandations design par page; la légende reste commune.
+- Ajout de l’onglet Excel Pages carrousel et de l’échange CSV des pages en JSON; les classeurs Excel historiques à deux onglets et les anciens champs `message` de page restent lisibles.
+- Ajout d’exports de production associés à un numéro de page; les contrôles de production et validation vérifient une image par page.
 
 ## Fichiers importants
 
@@ -47,21 +52,27 @@ Après import, synchroniser le statut du brief et sa tâche de workflow selon le
 - `app/views/settings/validation-policy.php`
 - `app/views/crud/validation-policy.php`
 - `app/views/validation-masse/index.php`
+- `app/services/EditorialAssetRetentionService.php`
+- `scripts/maintain_editorial_assets.php`
+- `app/helpers/EditorialSpreadsheet.php`
+- `README.md` (commande cron)
 
 ## État actuel
 
-Les règles de statut et de validation des briefs sont poussées sur `main` dans le commit `ee745a5`. L’indicateur de complétion interactif actualise le compteur avec la réponse d’autosauvegarde.
+Les précédentes règles de validation des briefs et l’indicateur de complétion sont poussés sur `main`. Le nouveau travail de rétention et de carrousel est local et non commité. Le script de rétention est en aperçu par défaut; la planification cron doit être configurée sur l’hébergement avant l’application automatique. PHP GD est requis pour les vignettes. Les PSD/PSB expirent également pour les contenus non publiés; leurs images restent conservées avant publication.
 
 ## Problèmes rencontrés
 
-Aucune recette MySQL ni vérification navigateur effectuée pour ce changement.
+Syntaxe PHP vérifiée; aucune recette MySQL, import réel, génération réelle de classeur ni vérification navigateur effectuée. Le cron d’hébergement n’est pas configuré depuis le dépôt.
 
 ## Prochaine étape
 
-Vérifier sur l’instance MySQL les imports par chargé de communication et manager, le réglage d’approbation et le traitement groupé des briefs; contrôler aussi le rendu du compteur après autosauvegarde.
+Exécuter d’abord la commande de rétention sans `--apply` sur l’hébergement et examiner son rapport; ensuite programmer la commande quotidienne avec `--apply`. Vérifier sur une copie MySQL les imports Excel/CSV de carrousel, les pages et la production associée.
 
 ## Tests
 
 - Syntaxe PHP 8.0 des fichiers PHP touchés : réussie.
 - `git diff --check` : réussi (avertissements de conversion CRLF sans erreur de whitespace).
-- Pas de recette de workflow MySQL ni de vérification navigateur effectuée.
+- Syntaxe PHP 8.0 des fichiers modifiés : réussie.
+- `git diff --check` : réussi (avertissements CRLF uniquement).
+- Pas de recette MySQL, de test complet d’import ni de vérification navigateur effectuée.

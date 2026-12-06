@@ -2,7 +2,8 @@
 class EditorialSpreadsheet {
     private const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     private const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-    private const SHEETS = ['contenu' => 'Contenus', 'brief' => 'Briefs et Scripts'];
+    private const SHEETS = ['contenu' => 'Contenus', 'brief' => 'Briefs et Scripts', 'pages' => 'Pages carrousel'];
+    private const PAGE_HEADERS = ['plan_id', 'livrable_id', 'titre', 'numero_page', 'format', 'titre_page', 'details_message', 'cta', 'informations_complementaires', 'recommandation_design'];
     private const ID_COLUMNS = ['plan_id', 'livrable_id', 'titre'];
     private const CONTEXT_COLUMNS = ['client', 'secteur', 'projet', 'campagne', 'canal'];
 
@@ -44,6 +45,7 @@ class EditorialSpreadsheet {
     }
 
     private static function headers(array $fields): array {
+        if (isset($fields['pages'])) return self::PAGE_HEADERS;
         $headers = array_merge(self::ID_COLUMNS, self::CONTEXT_COLUMNS);
         foreach ($fields as $section => $keys) {
             foreach ($keys as $key) {
@@ -54,6 +56,7 @@ class EditorialSpreadsheet {
     }
 
     private static function instructionRow(array $fields): array {
+        if (isset($fields['pages'])) return ['INSTRUCTIONS', 'Identifiants du calendrier; ne pas modifier.', 'Titre du livrable parent.', 'Numéro de page dans l’ordre du carrousel.', 'Dimensions et orientation de la page.', 'Titre définitif à afficher.', 'Message secondaire de la page.', 'Appel à l’action affiché sur cette page.', 'Prix, dates ou autres textes affichés.', 'Consignes internes au graphiste, non affichées.'];
         $row = ['INSTRUCTIONS', 'Ne pas modifier les identifiants. [EFFACER] supprime une valeur; une cellule vide ne la modifie pas.', 'Repère du calendrier : conserver le titre prévu.', 'Secteur de la marque, ne pas modifier.', 'Informations de contexte, ne pas modifier.', 'Informations de contexte, ne pas modifier.', 'Informations de contexte, ne pas modifier.', 'Informations de contexte, ne pas modifier.'];
         foreach ($fields as $section => $keys) {
             foreach ($keys as $key) $row[] = self::fieldInstruction($section, $key);
@@ -74,6 +77,7 @@ class EditorialSpreadsheet {
             'plan_script' => 'Déroulé du tournage : séquences, plans, actions et ordre de réalisation.',
             'texte_script' => 'Texte final à prononcer, avec une formulation naturelle et un appel à l’action.',
             'instructions_visuelles' => 'Consignes internes de réalisation : plans, cadrage, ambiance, ressources et références. Ne pas confondre avec le texte public.',
+            'pages_carrousel' => 'Pour CSV : liste JSON des sous-visuels. Pour Excel, utilisez l’onglet Pages carrousel. La description publication reste commune au livrable.',
         ];
         if ($section === 'brief') return $instructions[$key] ?? '';
         if ($section === 'mois') {
@@ -99,7 +103,8 @@ class EditorialSpreadsheet {
         foreach (self::CONTEXT_COLUMNS as $key) $cells[] = (string) ($row[$key] ?? '');
         foreach ($fields as $section => $keys) {
             foreach ($keys as $key) {
-                $value = (string) ($row[$section][$key] ?? '');
+                $rawValue = $row[$section][$key] ?? '';
+                $value = is_array($rawValue) ? json_encode($rawValue, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (string) $rawValue;
                 $cells[] = preg_match('/^\\\\*\[EFFACER\]$/D', $value) ? '\\' . $value : $value;
             }
         }
@@ -119,11 +124,26 @@ class EditorialSpreadsheet {
         $number = 0;
         foreach (self::SHEETS as $section => $title) {
             ++$number;
-            $sheetFields = [$section => $fields[$section]];
+            if ($section === 'pages') {
+                $sheetFields = ['pages' => true];
+                $table = [self::headers($sheetFields), self::instructionRow($sheetFields)];
+                foreach ($rows as $row) {
+                    $pages = (array) ($row['brief']['pages_carrousel'] ?? []);
+                    if (!$pages && !empty($row['_carousel_enabled'])) {
+                        $pages = array_fill(0, max(1, (int) ($row['_carousel_count'] ?? 1)), []);
+                    }
+                    foreach ($pages as $pageIndex => $page) {
+                        if (!is_array($page)) $page = ['details_message' => (string) $page];
+                        $table[] = [(string) ($row['plan_id'] ?? $plan), (string) $row['livrable_id'], (string) $row['titre'], (string) ($page['index'] ?? $pageIndex + 1), (string) ($page['format'] ?? ''), (string) ($page['titre'] ?? ''), (string) ($page['details_message'] ?? $page['message'] ?? ''), (string) ($page['cta'] ?? ''), (string) ($page['informations_complementaires'] ?? ''), (string) ($page['recommandation_design'] ?? '')];
+                    }
+                }
+            } else {
+            $sheetFields = [$section => array_values(array_filter($fields[$section], static function ($key) { return $key !== 'pages_carrousel'; }))];
             if (isset($fields['mois'])) $sheetFields['mois'] = $fields['mois'];
             $table = [self::headers($sheetFields), self::instructionRow($sheetFields)];
             foreach ($rows as $row) {
                 $table[] = self::cells($plan, $row, $sheetFields);
+            }
             }
             $xml = '<worksheet xmlns="' . self::NS . '"><sheetViews><sheetView workbookViewId="0">'
                 . '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
@@ -199,6 +219,27 @@ class EditorialSpreadsheet {
         $errors = [];
         foreach ($tables as $name => $table) {
             $sheetSection = $name === 'CSV' ? null : array_search($name, self::SHEETS, true);
+            if ($sheetSection === 'pages') {
+                $headers = array_map(static fn($cell) => trim((string) $cell), array_shift($table) ?? []);
+                if ($headers !== self::PAGE_HEADERS) { $errors[] = "$name : en-têtes invalides. Utilisez le modèle fourni."; continue; }
+                foreach ($table as $lineNumber => $line) {
+                    if (isset($line[0]) && strtoupper(trim((string) $line[0])) === 'INSTRUCTIONS') continue;
+                    if (count(array_filter($line, static fn($v) => $v !== '' && $v !== null)) === 0) continue;
+                    $label = $name . ', ligne ' . ($lineNumber + 2);
+                    $data = array_combine($headers, array_pad($line, count($headers), ''));
+                    $id = filter_var($data['livrable_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                    $rowPlan = filter_var($data['plan_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                    $pageNumber = filter_var($data['numero_page'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+                    if ($id === false || $pageNumber === false || $rowPlan === false || ($allowedPlans && !in_array((int) $rowPlan, array_map('intval', $allowedPlans), true)) || (!$allowedPlans && (int) $rowPlan !== $plan)) { $errors[] = "$label : calendrier, livrable ou numéro de page invalide."; continue; }
+                    $rows[$id] ??= ['plan_id' => (int) $rowPlan, 'livrable_id' => (int) $id, 'contenu' => [], 'brief' => [], 'mois' => []];
+                    $pageIndex = (int) $pageNumber - 1;
+                    if (isset($rows[$id]['brief']['pages_carrousel'][$pageIndex])) { $errors[] = "$label : numéro de page en double."; continue; }
+                    $pageValues = ['format' => (string) $data['format'], 'titre' => (string) $data['titre_page'], 'details_message' => (string) $data['details_message'], 'cta' => (string) $data['cta'], 'informations_complementaires' => (string) $data['informations_complementaires'], 'recommandation_design' => (string) $data['recommandation_design']];
+                    foreach ($pageValues as $pageField => $pageValue) if (!mb_check_encoding($pageValue, 'UTF-8') || strlen($pageValue) > 65535) $errors[] = "$label : contenu de page invalide ou trop long ($pageField).";
+                    $rows[$id]['brief']['pages_carrousel'][$pageIndex] = array_merge(['index' => (int) $pageNumber], $pageValues);
+                }
+                continue;
+            }
             $allowed = $name === 'CSV' ? $fields : [$sheetSection => $fields[$sheetSection]];
             if ($sheetSection !== null && isset($fields['mois'])) $allowed['mois'] = $fields['mois'];
             $headers = array_map(static fn($cell) => trim((string) $cell), array_shift($table) ?? []);
@@ -252,11 +293,24 @@ class EditorialSpreadsheet {
                         } elseif (preg_match('/^\\\\+\[EFFACER\]$/D', $value)) {
                             $value = substr($value, 1);
                         }
-                        $rows[$id][$section][$key] = $value;
+                        if ($key === 'pages_carrousel') {
+                            $decodedPages = json_decode($value, true);
+                            if (!is_array($decodedPages)) { $errors[] = "$label : structure des pages de carrousel invalide."; continue; }
+                            $rows[$id][$section][$key] = $decodedPages;
+                        } else $rows[$id][$section][$key] = $value;
                     }
                 }
             }
         }
+        foreach ($rows as &$row) {
+            if (isset($row['brief']['pages_carrousel']) && is_array($row['brief']['pages_carrousel'])) {
+                ksort($row['brief']['pages_carrousel']);
+                $pageKeys = array_keys($row['brief']['pages_carrousel']);
+                if ($pageKeys && $pageKeys !== range(0, count($pageKeys) - 1)) $errors[] = 'Livrable ' . (int) $row['livrable_id'] . ' : la numérotation des pages doit être continue à partir de 1.';
+                $row['brief']['pages_carrousel'] = array_values($row['brief']['pages_carrousel']);
+            }
+        }
+        unset($row);
         return [array_values($rows), $errors];
     }
 
@@ -319,7 +373,7 @@ class EditorialSpreadsheet {
                     $tables[$name][] = $line ? array_replace(array_fill(0, max(array_keys($line)) + 1, ''), $line) : [];
                 }
             }
-            if (count($tables) !== count(self::SHEETS)) {
+            if (!isset($tables[self::SHEETS['contenu']], $tables[self::SHEETS['brief']])) {
                 throw new RuntimeException('Le classeur doit contenir les onglets Contenus et Briefs et Scripts.');
             }
             return $tables;

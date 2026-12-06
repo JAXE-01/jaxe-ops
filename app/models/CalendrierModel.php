@@ -3255,7 +3255,8 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
                 'extension' => $extension,
                 'kind' => $this->resolvePreviewKind($extension),
                 'role' => $role,
-                'role_label' => $role === 'source' ? 'SOURCE' : 'EXPORT'
+                'role_label' => $role === 'source' ? 'SOURCE' : 'EXPORT',
+                'carousel_page' => (int) ($file['carousel_page'] ?? 0)
             ];
             $seen[$path] = true;
             if (count($previews) >= 6) {
@@ -3311,6 +3312,11 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         }, $files);
 
         $items = [];
+        $productionCompleted = false;
+        foreach ((array) ($deliverable['tasks'] ?? []) as $assetTask) {
+            if (($assetTask['type_tache'] ?? '') === 'Production' && ($assetTask['statut'] ?? '') === 'Terminee') { $productionCompleted = true; break; }
+        }
+        $hasSourceFile = count(array_filter($extensions, static function ($extension) { return in_array($extension, ['psd', 'psb'], true); })) > 0;
         if (($deliverable['type_livrable'] ?? '') === 'Video') {
             $videoCount = count(array_filter($extensions, static function ($extension) {
                 return in_array($extension, ['mp4', 'mov', 'webm'], true);
@@ -3320,27 +3326,29 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
             }
         } elseif (strcasecmp((string) ($deliverable['sous_type'] ?? ''), 'Carrousel') === 0) {
             $pageCount = max(1, (int) ($deliverable['nombre_pages'] ?? 1));
-            $imageCount = count(array_filter($extensions, static function ($extension) {
-                return in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true);
-            }));
-            if ($imageCount < $pageCount) {
-                $items[] = ($pageCount - $imageCount) . ' export(s) page';
+            $pageExports = [];
+            $legacyIndex = 0;
+            foreach ($files as $file) {
+                $extension = strtolower(pathinfo((string) ($file['name'] ?? $file['path'] ?? ''), PATHINFO_EXTENSION));
+                if (!in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) continue;
+                $legacyIndex++;
+                $pageNumber = (int) ($file['carousel_page'] ?? $legacyIndex);
+                if ($pageNumber > 0 && $pageNumber <= $pageCount) $pageExports[$pageNumber] = true;
+            }
+            if (count($pageExports) < $pageCount) {
+                $items[] = ($pageCount - count($pageExports)) . ' export(s) page';
             }
             if (!in_array('pdf', $extensions, true)) {
                 $items[] = 'PDF';
             }
-            if (count(array_filter($extensions, static function ($extension) {
-                return in_array($extension, ['psd', 'psb'], true);
-            })) === 0) {
+            if (!$hasSourceFile && !$productionCompleted) {
                 $items[] = 'PSD/PSB';
             }
         } else {
             if (!in_array('png', $extensions, true) && !in_array('jpg', $extensions, true) && !in_array('jpeg', $extensions, true) && !in_array('webp', $extensions, true)) {
                 $items[] = 'Export image';
             }
-            if (count(array_filter($extensions, static function ($extension) {
-                return in_array($extension, ['psd', 'psb'], true);
-            })) === 0) {
+            if (!$hasSourceFile && !$productionCompleted) {
                 $items[] = 'PSD/PSB';
             }
         }

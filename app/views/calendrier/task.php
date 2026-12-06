@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/project-calendar-compact.css')) ?>">
+<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/project-calendar-compact.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/project-calendar-compact.css'))) ?>">
 <?php
 $taskType = (string) ($task['type_tache'] ?? '');
 $rawNetworks = $task['publication_reseaux'] ?? '';
@@ -27,6 +27,7 @@ $canViewFutureContentInfo = !empty($canViewFutureContentInfo);
 $briefFiles = is_array($brief['pieces_jointes'] ?? null) ? $brief['pieces_jointes'] : [];
 $taskFiles = json_decode((string) ($task['fichiers_livres'] ?? ''), true);
 $taskFiles = is_array($taskFiles) ? $taskFiles : [];
+$taskFileAccept = strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0 && $taskType === 'Production' ? '.pdf,.psd,.psb,.zip' : '.png,.jpg,.jpeg,.pdf,.psd,.psb,.mp4,.mov,.zip';
 $deliverableFiles = [];
 if ($deliverable && !empty($deliverable['pieces_jointes'])) {
     $deliverableFiles = json_decode((string) $deliverable['pieces_jointes'], true);
@@ -742,19 +743,34 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                         <div class="hashtag-row"><input type="text" data-hashtags placeholder="marketing, conseil, produit"><button class="button secondary" type="button" data-add-hashtags>Ajouter les hashtags</button></div>
                         <div class="caption-preview"><span>Aperçu publication</span><p data-caption-preview></p></div>
                     </div>
+                    <?php if (strcasecmp((string) ($deliverable['sous_type'] ?? ''), 'Carrousel') === 0): ?>
                     <label class="field">
                         <span>Nombre de pages</span>
-                        <input type="number" min="1" name="nombre_pages_carrousel" value="<?= htmlspecialchars((string) ($brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? 1)) ?>">
-                        <small class="field-help">Pour un carrousel, indiquez le nombre de pages et renseignez le texte final de chaque slide ci-dessous.</small>
+                        <input type="number" min="1" max="100" name="nombre_pages_carrousel" value="<?= htmlspecialchars((string) ($brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? 1)) ?>">
+                        <small class="field-help">Chaque page est un sous-visuel avec son titre, son message, son format et son CTA. La description publication reste commune à tout le carrousel.</small>
                     </label>
                     <?php $pageCount = max(1, (int) ($brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? 1)); ?>
-                    <?php for ($pageIndex = 0; $pageIndex < $pageCount; $pageIndex++): ?>
-                        <label class="field">
-                            <span>Message slide <?= htmlspecialchars((string) ($pageIndex + 1)) ?></span>
-                            <textarea name="page_messages[]"><?= htmlspecialchars((string) ($brief['pages_carrousel'][$pageIndex]['message'] ?? '')) ?></textarea>
-                        </label>
+                    <?php for ($pageIndex = 0; $pageIndex < $pageCount; $pageIndex++): $page = $brief['pages_carrousel'][$pageIndex] ?? []; ?>
+                        <fieldset class="field field-wide carousel-page-card">
+                            <legend>Page <?= htmlspecialchars((string) ($pageIndex + 1)) ?> · sous-visuel</legend>
+                            <input type="hidden" name="page_fields[<?= $pageIndex ?>][index]" value="<?= $pageIndex + 1 ?>">
+                            <label class="field"><span>Format de la page</span><input name="page_fields[<?= $pageIndex ?>][format]" value="<?= htmlspecialchars((string) ($page['format'] ?? $brief['format'] ?? '')) ?>" placeholder="Carré 1080 × 1080 px"></label>
+                            <label class="field"><span>Titre à afficher</span><input name="page_fields[<?= $pageIndex ?>][titre]" value="<?= htmlspecialchars((string) ($page['titre'] ?? '')) ?>"></label>
+                            <label class="field"><span>Détails du message</span><textarea name="page_fields[<?= $pageIndex ?>][details_message]"><?= htmlspecialchars((string) ($page['details_message'] ?? $page['message'] ?? '')) ?></textarea></label>
+                            <label class="field"><span>CTA de la page</span><input name="page_fields[<?= $pageIndex ?>][cta]" value="<?= htmlspecialchars((string) ($page['cta'] ?? '')) ?>"></label>
+                            <label class="field"><span>Informations complémentaires</span><textarea name="page_fields[<?= $pageIndex ?>][informations_complementaires]"><?= htmlspecialchars((string) ($page['informations_complementaires'] ?? '')) ?></textarea></label>
+                            <label class="field"><span>Recommandations design internes</span><textarea name="page_fields[<?= $pageIndex ?>][recommandation_design]"><?= htmlspecialchars((string) ($page['recommandation_design'] ?? '')) ?></textarea></label>
+                        </fieldset>
                     <?php endfor; ?>
+                    <?php endif; ?>
                 <?php else: ?>
+                    <?php if ($taskType === 'Production' && strcasecmp((string) ($deliverable['sous_type'] ?? ''), 'Carrousel') === 0): ?>
+                        <?php $carouselPages = is_array($brief['pages_carrousel'] ?? null) ? $brief['pages_carrousel'] : []; $carouselPageCount = max(1, (int) ($brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? count($carouselPages) ?: 1)); ?>
+                        <div class="field field-wide"><strong>Exports des sous-visuels</strong><small class="field-help">Associez chaque export à sa page. Le carrousel ne pourra pas être terminé tant qu’une page n’aura pas son image.</small></div>
+                        <?php for ($pageNumber = 1; $pageNumber <= $carouselPageCount; $pageNumber++): $pageData = $carouselPages[$pageNumber - 1] ?? []; $pageFiles = array_values(array_filter($taskFiles, static function ($file) use ($pageNumber) { return (int) ($file['carousel_page'] ?? 0) === $pageNumber; })); ?>
+                            <label class="field field-wide"><span>Page <?= $pageNumber ?><?= !empty($pageData['titre']) ? ' · ' . htmlspecialchars((string) $pageData['titre']) : '' ?></span><input type="file" name="page_exports[<?= $pageNumber ?>][]" multiple data-accumulate-files="true" accept=".png,.jpg,.jpeg"><small class="field-help"><?= $pageFiles ? htmlspecialchars(implode(', ', array_map(static function ($file) { return (string) ($file['name'] ?? 'Export'); }, $pageFiles))) : 'Aucun export associé à cette page.' ?></small></label>
+                        <?php endfor; ?>
+                    <?php endif; ?>
                     <label class="field">
                         <span>CTA</span>
                         <input type="text" name="cta" value="<?= htmlspecialchars((string) ($brief['cta'] ?? '')) ?>">
@@ -1121,13 +1137,13 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                 <?php else: ?>
                     <label class="field">
                         <span>Fichiers de contribution</span>
-                        <input type="file" name="fichiers_livres[]" multiple data-accumulate-files="true" data-existing-count="<?= htmlspecialchars((string) count($taskFiles)) ?>" accept=".png,.jpg,.jpeg,.pdf,.psd,.psb,.mp4,.mov,.zip" class="<?= task_field_has_error($inlineErrors, 'fichiers_livres') ? 'has-error' : '' ?>">
+                        <input type="file" name="fichiers_livres[]" multiple data-accumulate-files="true" data-existing-count="<?= htmlspecialchars((string) count($taskFiles)) ?>" accept="<?= htmlspecialchars($taskFileAccept) ?>" class="<?= task_field_has_error($inlineErrors, 'fichiers_livres') ? 'has-error' : '' ?>">
                         <div data-upload-progress hidden role="status" aria-live="polite" style="margin-top:8px">
                             <div style="height:8px;background:#e5edf5;border-radius:999px;overflow:hidden"><span data-upload-progress-bar style="display:block;width:0;height:100%;background:#3977ad;transition:width .15s ease"></span></div>
                             <small data-upload-progress-label>Préparation de l’envoi…</small>
                         </div>
                         <small class="field-error" data-field-error-for="fichiers_livres"><?= htmlspecialchars(task_field_error($inlineErrors, 'fichiers_livres')) ?></small>
-                        <small class="field-help"><?php if (($task['type_livrable'] ?? '') === 'Video' && $taskType === 'Montage'): ?><?php if ($requireSecondMontageVideo): ?>Pour terminer le montage, charge les 2 exports finaux: version avec musique et version sans musique.<?php else: ?>Pour terminer le montage, charge au moins un export video final (la 2e version est optionnelle pour le moment).<?php endif; ?><?php elseif (($task['type_livrable'] ?? '') === 'Video'): ?>Charge les rush pour le tournage puis les exports video pour le montage.<?php elseif (strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0): ?>Charge les exports par page, le PDF et le PSD ou PSB du carrousel.<?php else: ?>Charge l export visuel et le fichier source.<?php endif; ?><?php if ($phpUploadLimitLabel !== ''): ?> Limite serveur actuelle: <?= htmlspecialchars($phpUploadLimitLabel) ?>.<?php endif; ?></small>
+                        <small class="field-help"><?php if (($task['type_livrable'] ?? '') === 'Video' && $taskType === 'Montage'): ?><?php if ($requireSecondMontageVideo): ?>Pour terminer le montage, charge les 2 exports finaux: version avec musique et version sans musique.<?php else: ?>Pour terminer le montage, charge au moins un export video final (la 2e version est optionnelle pour le moment).<?php endif; ?><?php elseif (($task['type_livrable'] ?? '') === 'Video'): ?>Charge les rush pour le tournage puis les exports video pour le montage.<?php elseif (strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0): ?>Ajoute le PDF et le PSD/PSB ici; charge chaque image dans le champ de sa page.<?php else: ?>Charge l export visuel et le fichier source.<?php endif; ?><?php if ($phpUploadLimitLabel !== ''): ?> Limite serveur actuelle: <?= htmlspecialchars($phpUploadLimitLabel) ?>.<?php endif; ?></small>
                     </label>
                 <?php endif; ?>
             <?php endif; ?>
@@ -1143,7 +1159,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     <?php
                     $validationFiles = [];
                     foreach ($taskFiles as $file) {
-                        $file['origin'] = 'Tache';
+                        $file['origin'] = !empty($file['carousel_page']) ? 'Carrousel · Page ' . (int) $file['carousel_page'] : 'Tache';
                         $validationFiles[] = $file;
                     }
                     foreach ($deliverableFiles as $file) {
@@ -1198,7 +1214,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                         </div>
                         <div class="file-list">
                             <?php foreach ($validationFiles as $file): ?>
-                                <div class="file-item-row"><a class="file-link" href="<?= htmlspecialchars(task_download_url($file, $downloadBaseName)) ?>"><?= htmlspecialchars((string) (($file['origin'] ?? 'Fichier') . ' · ' . ($file['name'] ?? 'Fichier'))) ?></a></div>
+                                <div class="file-item-row"><a class="file-link" href="<?= htmlspecialchars(task_download_url($file, $downloadBaseName)) ?>"><?= htmlspecialchars((string) (($file['origin'] ?? 'Fichier') . ' · ' . ($file['name'] ?? 'Fichier'))) ?></a><?php foreach ((array) ($file['publication_urls'] ?? []) as $publicationUrl): if (!filter_var($publicationUrl, FILTER_VALIDATE_URL)) continue; ?><a class="button secondary" href="<?= htmlspecialchars($publicationUrl) ?>" target="_blank" rel="noopener noreferrer">Voir l’aperçu réseau ↗</a><?php endforeach; ?></div>
                             <?php endforeach; ?>
                         </div>
                     <?php else: ?>

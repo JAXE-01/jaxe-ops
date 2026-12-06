@@ -72,3 +72,15 @@ Conseil: ne pas versionner `config/instance.php` ni `config/instance.secrets.php
 - Dry-run : `php scripts/database_deploy.php`.
 - Application manuelle securisee : `php scripts/database_deploy.php --apply`.
 - `DB_DUMP_BINARY` peut pointer vers `mysqldump`; un export PDO est utilise automatiquement en secours.
+
+### Nettoyage des fichiers éditoriaux
+
+Le script `scripts/maintain_editorial_assets.php` affiche d’abord les fichiers concernés sans les modifier. Après vérification, ajoutez `--apply` pour supprimer les PSD/PSB de plus de 30 jours et remplacer par une vignette les images de plus de 60 jours associées à un contenu publié. Les images de contenus non publiés sont conservées. Le serveur doit activer PHP GD pour générer les vignettes.
+
+Sur cPanel, configurez une tâche cron quotidienne avec une commande de ce type :
+
+```sh
+/usr/local/bin/php /home/UTILISATEUR/public_html/jaxe-ops/scripts/maintain_editorial_assets.php --apply
+```
+
+Adaptez le chemin de PHP et le chemin du projet à l’hébergement. Pour examiner le rapport sans suppression, exécutez la même commande sans `--apply`.

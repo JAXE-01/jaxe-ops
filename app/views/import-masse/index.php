@@ -8,7 +8,7 @@ $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . 
 ?>
 <section class="panel">
     <h2>Importer des contenus, briefs et scripts</h2>
-    <p>Choisissez un projet et un mois. Le fichier modèle contient les fiches prévues pour ce calendrier. L’aperçu montre les changements avant leur enregistrement.</p>
+    <p>Choisissez un projet et un mois. Le modèle Excel comprend un onglet Pages carrousel avec une ligne par sous-visuel; la description publication reste commune. L’aperçu montre les changements avant leur enregistrement.</p>
     <?php if (!empty($error)): ?><div class="flash error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <form method="get" action="<?= htmlspecialchars(route_url('/import-masse')) ?>" class="form-grid">
         <label>Projet<select name="project_id" required><?php foreach ($projects as $project): ?><option value="<?= (int) $project['id'] ?>" <?= (int) $project['id'] === (int) $projectId ? 'selected' : '' ?>><?= htmlspecialchars($project['nom'] ?? $project['projet_nom'] ?? ('Projet ' . $project['id'])) ?></option><?php endforeach; ?></select></label>
@@ -36,7 +36,7 @@ $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . 
             <article class="panel"><strong><?= htmlspecialchars($change['titre']) ?></strong>
                 <?php foreach (['mois' => 'Informations générales du mois', 'contenu' => 'Contenu', 'brief' => 'Brief / script'] as $section => $label): $sectionChanges = $section === 'mois' ? $monthSection : ($change[$section] ?? []); if (empty($sectionChanges)) continue; ?>
                     <h4><?= htmlspecialchars($label) ?></h4>
-                    <?php foreach ($sectionChanges as $field => $value): ?><details><summary><?= htmlspecialchars($field) ?></summary><p><b>Avant</b><br><?= nl2br(htmlspecialchars($change['avant'][$section][$field] ?? '')) ?></p><p><b>Après</b><br><?= nl2br(htmlspecialchars($value)) ?></p></details><?php endforeach; ?>
+                    <?php foreach ($sectionChanges as $field => $value): $beforeValue = $change['avant'][$section][$field] ?? ''; $beforeValue = is_array($beforeValue) ? json_encode($beforeValue, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : (string) $beforeValue; $displayValue = is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : (string) $value; ?><details><summary><?= htmlspecialchars($field) ?></summary><p><b>Avant</b><br><?= nl2br(htmlspecialchars($beforeValue)) ?></p><p><b>Après</b><br><?= nl2br(htmlspecialchars($displayValue)) ?></p></details><?php endforeach; ?>
                 <?php endforeach; ?>
             </article>
         <?php endforeach; ?>

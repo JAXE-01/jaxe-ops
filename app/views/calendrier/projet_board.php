@@ -389,7 +389,7 @@ if ($deliverableType === 'Video') {
                                                         <?php else: ?>
                                                             <span class="preview-pill"><?= htmlspecialchars(calendrier_preview_label($preview)) ?></span>
                                                         <?php endif; ?>
-                                                        <span class="preview-role-badge"><?= htmlspecialchars(calendrier_preview_role_label($preview)) ?></span>
+                                                        <span class="preview-role-badge"><?= htmlspecialchars(calendrier_preview_role_label($preview) . (!empty($preview['carousel_page']) ? ' · PAGE ' . (int) $preview['carousel_page'] : '')) ?></span>
                                                     </a>
                                                 <?php endforeach; ?>
                                             </div>

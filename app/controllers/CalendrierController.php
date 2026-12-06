@@ -1094,7 +1094,7 @@ class CalendrierController extends Controller {
             'contenu' => ['sujet', 'message', 'objectif_publication', 'cible_libre', 'tpack_target',
                 'tpack_objective', 'tpack_problem', 'tpack_product', 'tpack_format', 'tpack_cta', 'tpack_platform', 'tpack_hook'],
             'brief' => ['titre_brief', 'details_message', 'informations_complementaires', 'cta',
-                'recommandation_design', 'description_publication', 'format', 'hook_video', 'plan_script', 'texte_script', 'instructions_visuelles'],
+                'recommandation_design', 'description_publication', 'format', 'hook_video', 'plan_script', 'texte_script', 'instructions_visuelles', 'pages_carrousel'],
             'mois' => ['temps_forts_mois', 'contexte_mois', 'objectif_mois'],
         ];
     }
@@ -1138,6 +1138,8 @@ class CalendrierController extends Controller {
                         'secteur' => $item['client_secteur'] ?? '',
                         'projet' => $item['projet_nom'] ?? '', 'campagne' => $item['campagne_nom'] ?? '',
                         'canal' => $item['canal_principal'] ?? '',
+                        '_carousel_enabled' => strcasecmp((string) ($item['sous_type'] ?? ''), 'Carrousel') === 0,
+                        '_carousel_count' => max(1, (int) ($item['brief']['nombre_pages_carrousel'] ?? $item['nombre_pages'] ?? 1)),
                     ];
                     foreach ($fields as $section => $keys) {
                         foreach ($keys as $key) {
@@ -1156,6 +1158,9 @@ class CalendrierController extends Controller {
                             }
                             $row[$section][$key] = $section === 'mois' ? (string) $value : ($mode === 'modele' ? null : (string) $value);
                         }
+                    }
+                    if (!empty($row['_carousel_enabled']) && empty($row['brief']['pages_carrousel'])) {
+                        $row['brief']['pages_carrousel'] = array_map(static function ($index) { return ['index' => $index + 1, 'format' => '', 'titre' => '', 'details_message' => '', 'cta' => '', 'informations_complementaires' => '', 'recommandation_design' => '']; }, range(0, (int) $row['_carousel_count'] - 1));
                     }
                     $rows[] = $row;
                     $monthlyContextWritten = true;
@@ -1346,6 +1351,10 @@ class CalendrierController extends Controller {
             }
             if ($row['brief']) {
                 $type = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
+                if (isset($row['brief']['pages_carrousel']) && strcasecmp((string) ($item['sous_type'] ?? ''), 'Carrousel') !== 0) {
+                    $errors[] = "Livrable $id : seules les lignes de type Carrousel peuvent recevoir des pages.";
+                    continue;
+                }
                 $task = $item['taskMap'][$type] ?? null;
                 if (!$task || $this->isClienteleUser()
                     || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) {
@@ -1359,6 +1368,25 @@ class CalendrierController extends Controller {
                     if ($section === 'brief') $current = $item['brief'][$key] ?? '';
                     elseif ($section === 'mois') $current = $item[$key] ?? '';
                     else $current = $item['contenu_' . $key] ?? $item[$key] ?? '';
+                    if ($key === 'pages_carrousel') {
+                        if (!is_array($value)) { $errors[] = "Livrable $id : les pages du carrousel doivent être une liste."; continue; }
+                        $value = array_values($value);
+                        $current = is_array($current) ? array_values($current) : [];
+                        if (count($value) > 100) { $errors[] = "Livrable $id : un carrousel ne peut dépasser 100 pages."; continue; }
+                        foreach ($value as $pageIndex => &$page) {
+                            if (!is_array($page)) { $errors[] = "Livrable $id : données invalides à la page " . ($pageIndex + 1) . '.'; continue 2; }
+                            foreach (['titre', 'format', 'cta', 'details_message', 'informations_complementaires', 'recommandation_design'] as $pageField) {
+                                $page[$pageField] = trim((string) ($page[$pageField] ?? ''));
+                                if (mb_strlen($page[$pageField]) > 10000) { $errors[] = "Livrable $id, page " . ($pageIndex + 1) . " : champ trop long ($pageField)."; continue 3; }
+                            }
+                        }
+                        unset($page);
+                        if (json_encode($current, JSON_UNESCAPED_UNICODE) !== json_encode($value, JSON_UNESCAPED_UNICODE)) {
+                            $change[$section][$key] = $value;
+                            $change['avant'][$section][$key] = $current;
+                        }
+                        continue;
+                    }
                     if ($key !== 'description_publication') {
                         $value = trim($value);
                     }
@@ -1472,7 +1500,14 @@ class CalendrierController extends Controller {
             $notes = $this->composeTournageNotes($storageDisk, $storageFolder, $notes);
         }
 
+        $isCarouselProduction = strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0 && ($task['type_tache'] ?? '') === 'Production';
+        if ($isCarouselProduction && !empty($_FILES['fichiers_livres']['name'])) {
+            foreach ((array) $_FILES['fichiers_livres']['name'] as $generalFileName) {
+                if (in_array(strtolower(pathinfo((string) $generalFileName, PATHINFO_EXTENSION)), ['png', 'jpg', 'jpeg'], true)) throw new RuntimeException('Associez chaque export image à sa page dans la section Exports des sous-visuels.');
+            }
+        }
         $files = $this->processUploads('fichiers_livres', ['png','jpg','jpeg','pdf','psd','psb','mp4','mov','zip'], $task['fichiers_livres'] ?? null);
+        if ($isCarouselProduction) $files = array_merge($files, $this->processCarouselPageUploads($task));
         $this->validateTaskFiles($task, $status, $files);
         $this->validateFinalApprovalRequirements($task, $status, $validationDecision);
 
@@ -1791,12 +1826,26 @@ class CalendrierController extends Controller {
         $brief = $deliverable['brief'];
         $sousType = trim((string) ($_POST['sous_type'] ?? $deliverable['sous_type'] ?? ''));
         $nombrePages = max(1, (int) ($_POST['nombre_pages_carrousel'] ?? $_POST['nombre_pages'] ?? $brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? 1));
+        if ($nombrePages > 100) throw new RuntimeException('Un carrousel ne peut contenir plus de 100 pages.');
         $pages = [];
-        foreach ((array) ($_POST['page_messages'] ?? []) as $index => $message) {
-            $pages[] = [
-                'index' => (int) $index + 1,
-                'message' => trim((string) $message)
-            ];
+        $submittedPages = $_POST['page_fields'] ?? $_POST['pages_carrousel'] ?? [];
+        if (is_array($submittedPages) && $submittedPages) {
+            if (isset($_POST['pages_carrousel']) && is_array($_POST['pages_carrousel'])) $nombrePages = count($submittedPages);
+            if ($nombrePages > 100) throw new RuntimeException('Un carrousel ne peut contenir plus de 100 pages.');
+            foreach ($submittedPages as $index => $page) {
+                if (!is_array($page)) $page = ['message' => (string) $page];
+                $pages[] = [
+                    'index' => (int) ($page['index'] ?? ((int) $index + 1)),
+                    'titre' => trim((string) ($page['titre'] ?? '')),
+                    'format' => trim((string) ($page['format'] ?? '')),
+                    'cta' => trim((string) ($page['cta'] ?? '')),
+                    'details_message' => trim((string) ($page['details_message'] ?? $page['message'] ?? '')),
+                    'informations_complementaires' => trim((string) ($page['informations_complementaires'] ?? '')),
+                    'recommandation_design' => trim((string) ($page['recommandation_design'] ?? '')),
+                ];
+            }
+        } else {
+            foreach ((array) ($_POST['page_messages'] ?? []) as $index => $message) $pages[] = ['index' => (int) $index + 1, 'details_message' => trim((string) $message)];
         }
 
         $briefFiles = $this->processUploads('pieces_jointes', ['png','jpg','jpeg','pdf','psd','psb','doc','docx','txt'], $brief['pieces_jointes'] ?? []);
@@ -1923,6 +1972,31 @@ class CalendrierController extends Controller {
         }
 
         return array_values(array_merge($existing, $uploaded));
+    }
+
+    private function processCarouselPageUploads(array $task): array {
+        $bag = $_FILES['page_exports'] ?? null;
+        if (!is_array($bag) || !is_array($bag['name'] ?? null)) return [];
+        $added = [];
+        foreach ($bag['name'] as $pageKey => $names) {
+            $pageNumber = (int) $pageKey;
+            if ($pageNumber < 1 || $pageNumber > max(1, (int) ($task['nombre_pages'] ?? 1))) throw new RuntimeException('Numéro de page de carrousel invalide.');
+            foreach ((array) $names as $index => $name) {
+                $error = (int) ($bag['error'][$pageKey][$index] ?? UPLOAD_ERR_NO_FILE);
+                if ($error === UPLOAD_ERR_NO_FILE) continue;
+                if ($error !== UPLOAD_ERR_OK) throw new RuntimeException($this->buildUploadErrorMessage((string) $name, $error));
+                $extension = strtolower(pathinfo((string) $name, PATHINFO_EXTENSION));
+                if (!in_array($extension, ['png', 'jpg', 'jpeg'], true)) throw new RuntimeException('Chaque sous-visuel doit être une image PNG ou JPG.');
+                $tmp = (string) ($bag['tmp_name'][$pageKey][$index] ?? '');
+                $dir = UPLOADS_PATH . '/calendrier/' . date('Y') . '/' . date('m');
+                if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) throw new RuntimeException('Impossible de créer le dossier des exports de page.');
+                $safeBase = trim((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', pathinfo((string) $name, PATHINFO_FILENAME)), '-');
+                $fileName = uniqid(($safeBase ?: 'page-' . $pageNumber) . '-', true) . '.' . $extension;
+                if (!move_uploaded_file($tmp, $dir . '/' . $fileName)) throw new RuntimeException('Le téléversement de la page ' . $pageNumber . ' a échoué.');
+                $added[] = ['name' => (string) $name, 'path' => 'calendrier/' . date('Y') . '/' . date('m') . '/' . $fileName, 'size' => (int) ($bag['size'][$pageKey][$index] ?? 0), 'uploaded_at' => date('Y-m-d H:i:s'), 'carousel_page' => $pageNumber];
+            }
+        }
+        return $added;
     }
 
     private function removeBriefFile(array $deliverable, $index, $returnTo) {
@@ -2094,10 +2168,17 @@ class CalendrierController extends Controller {
         }
 
         if (strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0) {
-            $imageCount = count(array_filter($extensions, static function ($extension) {
-                return in_array($extension, ['png', 'jpg', 'jpeg'], true);
-            }));
-            if ($imageCount < max(1, (int) ($task['nombre_pages'] ?? 1))) {
+            $pageCount = max(1, (int) ($task['nombre_pages'] ?? 1));
+            $pageExports = [];
+            $legacyImageIndex = 0;
+            foreach ($files as $file) {
+                $extension = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+                if (!in_array($extension, ['png', 'jpg', 'jpeg'], true)) continue;
+                $legacyImageIndex++;
+                $pageNumber = (int) ($file['carousel_page'] ?? $legacyImageIndex);
+                if ($pageNumber > 0 && $pageNumber <= $pageCount) $pageExports[$pageNumber] = true;
+            }
+            if (count($pageExports) < $pageCount) {
                 throw $this->taskValidationError('Le carrousel attend une image exportee par page.', ['fichiers_livres' => 'Ajoutez une image exportee pour chaque page du carrousel.']);
             }
             if (!in_array('pdf', $extensions, true)) {
@@ -2222,18 +2303,17 @@ class CalendrierController extends Controller {
             return;
         }
 
-        $hasSource = count(array_filter($extensions, static function ($extension) {
-            return in_array($extension, ['psd', 'psb'], true);
-        })) > 0;
-        if (!$hasSource) {
-            throw $this->taskValidationError('Le livrable visuel attend un fichier source PSD ou PSB.', ['validation_decision' => 'Le fichier source PSD/PSB est requis avant validation client.']);
-        }
-
         if (strcasecmp($sousType, 'Carrousel') === 0) {
-            $imageCount = count(array_filter($extensions, static function ($extension) {
-                return in_array($extension, ['png', 'jpg', 'jpeg'], true);
-            }));
-            if ($imageCount < $pageCount) {
+            $pageExports = [];
+            $legacyImageIndex = 0;
+            foreach ($files as $file) {
+                $extension = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+                if (!in_array($extension, ['png', 'jpg', 'jpeg'], true)) continue;
+                $legacyImageIndex++;
+                $pageNumber = (int) ($file['carousel_page'] ?? $legacyImageIndex);
+                if ($pageNumber > 0 && $pageNumber <= $pageCount) $pageExports[$pageNumber] = true;
+            }
+            if (count($pageExports) < $pageCount) {
                 throw $this->taskValidationError('Le carrousel attend une image exportee par page.', ['validation_decision' => 'Le carrousel doit contenir un export image par page.']);
             }
             if (!in_array('pdf', $extensions, true)) {
