@@ -93,7 +93,7 @@ foreach(['tpack_target'=>'targets','tpack_objective'=>'objectives','tpack_proble
             <details>
                 <summary><?= htmlspecialchars('#' . $change['livrable_id'] . ' · ' . $change['titre']) ?></summary>
                 <dl>
-                    <?php foreach (['contenu' => 'Contenu', 'brief' => 'Brief ou script'] as $section => $label): ?>
+                    <?php foreach (['mois' => 'Informations du mois', 'contenu' => 'Contenu', 'brief' => 'Brief ou script'] as $section => $label): ?>
                         <?php foreach ($change[$section] as $key => $value): ?>
                             <dt><?= htmlspecialchars($label . ' · ' . str_replace('_', ' ', $key)) ?></dt>
                             <dd style="white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4"><?= $value === '' ? 'Effacer la valeur' : ($key === 'description_publication' ? EditorialDescription::html($value) : htmlspecialchars($value)) ?></dd>

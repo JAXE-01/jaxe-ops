@@ -26,23 +26,53 @@ class CalendrierController extends Controller {
         $user = $this->currentUser() ?? [];
         $projects = $this->calendrierModel->getProjectsOverview($user, ['month' => WorkingMonth::resolve($_GET['month'] ?? null)]);
         $projectId = (int) ($_POST['project_id'] ?? $_GET['project_id'] ?? ($projects[0]['id'] ?? 0));
-        $month = WorkingMonth::resolve($_POST['month'] ?? $_GET['month'] ?? null);
-        $calendar = $projectId > 0 ? $this->calendrierModel->getProjectCalendar($projectId, $month . '-01', $user) : null;
-        if (!empty($calendar['selectedMonth'])) $month = substr((string) $calendar['selectedMonth'], 0, 7);
-        $plan = !empty($calendar['plans'][0]) ? $calendar['plans'][0] : null;
-        $workspace = $plan ? ['plan_mensuel_id' => (int) $plan['id'], 'projet_id' => (int) $projectId] : null;
+        $calendar = $projectId > 0 ? $this->calendrierModel->getProjectCalendar($projectId, null, $user) : null;
+        $availableMonths = (array) ($calendar['availableMonths'] ?? []);
+        $selectedMonths = array_values(array_unique(array_filter(array_map(static function ($value) {
+            $value = substr(trim((string) $value), 0, 7);
+            return preg_match('/^\d{4}-\d{2}$/D', $value) ? $value : '';
+        }, (array) ($_POST['months'] ?? $_GET['months'] ?? [])))));
+        if (!$selectedMonths) {
+            $legacyMonth = trim((string) ($_POST['month'] ?? $_GET['month'] ?? ''));
+            $selectedMonths[] = preg_match('/^\d{4}-\d{2}$/D', substr($legacyMonth, 0, 7))
+                ? substr($legacyMonth, 0, 7)
+                : substr((string) ($calendar['selectedMonth'] ?? $availableMonths[0]['value'] ?? ''), 0, 7);
+        }
+        $planRows = [];
+        if ($calendar && $projectId > 0) {
+            $stmt = Database::getConnection()->prepare('SELECT id, periode_mois, contexte_mois, objectif_mois, temps_forts_mois FROM plans_mensuels WHERE projet_id = :project_id');
+            $stmt->execute(['project_id' => $projectId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $planRow) {
+                if (in_array(substr((string) $planRow['periode_mois'], 0, 7), $selectedMonths, true)) $planRows[] = $planRow;
+            }
+        }
+        $selectedMonths = array_values(array_map(static function ($row) { return substr((string) $row['periode_mois'], 0, 7); }, $planRows));
+        $plan = null;
+        if ($planRows) {
+            $planMap = [];
+            foreach ($planRows as $planRow) $planMap[(int) $planRow['id']] = $projectId;
+            $plan = ['id' => (int) $planRows[0]['id']];
+            $workspace = [
+                'plan_mensuel_id' => (int) $planRows[0]['id'], 'projet_id' => $projectId,
+                'plan_map' => $planMap, 'selected_months' => $selectedMonths,
+            ];
+        } else $workspace = null;
         $error = '';
         if ($workspace && $this->isPost()) {
-            try { $this->transferEditorialFile($workspace, $user); }
+            try { $this->transferEditorialFile($workspace, $user, $planRows); }
             catch (Throwable $exception) { $error = $exception->getMessage(); }
         }
         if (isset($_GET['editorial_file']) && $workspace && !$this->isPost()) {
-            try { $this->transferEditorialFile($workspace, $user); }
+            try { $this->transferEditorialFile($workspace, $user, $planRows); }
             catch (Throwable $exception) { $error = $exception->getMessage(); }
         }
+        $monthOptions = [];
+        foreach ($availableMonths as $available) $monthOptions[substr((string) $available['value'], 0, 7)] = $available['label'];
+        $selectedMonthQuery = http_build_query(['project_id' => $projectId, 'months' => $selectedMonths]);
         $this->render('import-masse/index', [
             'pageTitle' => 'Import éditorial en masse', 'projects' => $projects, 'projectId' => $projectId,
-            'month' => $month, 'calendar' => $calendar, 'plan' => $plan,
+            'month' => $selectedMonths[0] ?? '', 'selectedMonths' => $selectedMonths, 'monthOptions' => $monthOptions,
+            'calendar' => $calendar, 'plan' => $plan, 'selectedMonthQuery' => $selectedMonthQuery,
             'preview' => $workspace ? $this->editorialPreview($workspace, $user) : null,
             'error' => $error, 'canImport' => $this->canManageContentSetup($user),
         ]);
@@ -520,6 +550,11 @@ class CalendrierController extends Controller {
         $canManagerInvalidate = $this->canManagerInvalidateContent($currentUser);
         $monthStart = !empty($workspace['periode_mois']) ? date('Y-m-01', strtotime((string) $workspace['periode_mois'])) : '';
         $monthEnd = !empty($workspace['periode_mois']) ? date('Y-m-t', strtotime((string) $workspace['periode_mois'])) : '';
+        if (!$this->isPost() && trim((string) ($workspace['temps_forts_mois'] ?? '')) === '') {
+            $workspace['temps_forts_mois'] = implode("\n", TogoleseEditorialCalendar::suggestions(
+                substr((string) ($workspace['periode_mois'] ?? ''), 0, 7)
+            ));
+        }
         $scheduledPublicationDates = $this->calendrierModel->getPlanScheduledPublicationDates((int) ($workspace['plan_mensuel_id'] ?? 0), (int) $deliverableId);
         $contentNavigation = $this->calendrierModel->getSiblingContentNavigation((int) $deliverableId, (int) ($workspace['plan_mensuel_id'] ?? 0), $currentUser);
         $briefTaskType = (($workspace['type_livrable'] ?? '') === 'Video') ? 'Script' : 'Brief';
@@ -1032,48 +1067,71 @@ class CalendrierController extends Controller {
                 'tpack_objective', 'tpack_problem', 'tpack_product', 'tpack_format', 'tpack_cta', 'tpack_platform', 'tpack_hook'],
             'brief' => ['titre_brief', 'details_message', 'informations_complementaires', 'cta',
                 'recommandation_design', 'description_publication', 'format', 'hook_video', 'plan_script', 'texte_script', 'instructions_visuelles'],
+            'mois' => ['temps_forts_mois', 'contexte_mois', 'objectif_mois'],
         ];
     }
 
-    private function transferEditorialFile(array $workspace, array $user): void {
+    private function transferEditorialFile(array $workspace, array $user, array $selectedPlans = []): void {
         $db = Database::getConnection();
         $fields = $this->editorialFileFields();
         $planId = (int) $workspace['plan_mensuel_id'];
+        if (!$selectedPlans) {
+            $planStmt = $db->prepare('SELECT id, periode_mois, contexte_mois, objectif_mois, temps_forts_mois FROM plans_mensuels WHERE id = :id');
+            $planStmt->execute(['id' => $planId]);
+            $selectedPlans = $planStmt->fetchAll(PDO::FETCH_ASSOC);
+        }
         if (!$this->isPost()) {
             $mode = $_GET['editorial_file'];
             if (!in_array($mode, ['modele', 'export'], true)) {
                 throw new RuntimeException('Téléchargement inconnu.');
             }
-            $stmt = $db->prepare('SELECT id FROM livrable_items WHERE plan_mensuel_id = ? ORDER BY id');
-            $stmt->execute([$planId]);
             $rows = [];
             $hasTpackData = false;
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
-                $item = $this->calendrierModel->getContentWorkspace($id, $user);
-                if (!$item) {
-                    continue;
-                }
-                $taskType = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
-                $task = $item['taskMap'][$taskType] ?? null;
-                if (!$task || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) {
-                    continue;
-                }
-                foreach ($fields['contenu'] as $key) {
-                    if (strpos($key, 'tpack_') === 0
-                        && trim((string) ($item['contenu_' . $key] ?? $item[$key] ?? '')) !== '') {
-                        $hasTpackData = true;
+            foreach ($selectedPlans as $planRow) {
+                $selectedPlanId = (int) ($planRow['id'] ?? $planRow['plan_mensuel_id'] ?? 0);
+                $monthlyContextWritten = false;
+                $stmt = $db->prepare('SELECT id FROM livrable_items WHERE plan_mensuel_id = ? ORDER BY id');
+                $stmt->execute([$selectedPlanId]);
+                foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                    $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                    if (!$item) continue;
+                    $taskType = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
+                    $task = $item['taskMap'][$taskType] ?? null;
+                    if (!$task || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) continue;
+                    foreach ($fields['contenu'] as $key) {
+                        if (strpos($key, 'tpack_') === 0
+                            && trim((string) ($item['contenu_' . $key] ?? $item[$key] ?? '')) !== '') {
+                            $hasTpackData = true;
+                        }
                     }
-                }
-                $row = ['livrable_id' => (int) $id, 'titre' => $item['titre']];
-                foreach ($fields as $section => $keys) {
-                    foreach ($keys as $key) {
-                        $value = $section === 'brief'
-                            ? ($item['brief'][$key] ?? '')
-                            : ($item['contenu_' . $key] ?? $item[$key] ?? '');
-                        $row[$section][$key] = $mode === 'modele' ? null : (string) $value;
+                    $row = [
+                        'plan_id' => $selectedPlanId, 'livrable_id' => (int) $id,
+                        'titre' => $item['titre'], 'client' => $item['client_nom'] ?? '',
+                        'secteur' => $item['client_secteur'] ?? '',
+                        'projet' => $item['projet_nom'] ?? '', 'campagne' => $item['campagne_nom'] ?? '',
+                        'canal' => $item['canal_principal'] ?? '',
+                    ];
+                    foreach ($fields as $section => $keys) {
+                        foreach ($keys as $key) {
+                            if ($section === 'brief') $value = $item['brief'][$key] ?? '';
+                            elseif ($section === 'mois') $value = $monthlyContextWritten ? '' : ($planRow[$key] ?? $item[$key] ?? '');
+                            else $value = $item['contenu_' . $key] ?? $item[$key] ?? '';
+                            if ($section === 'mois' && !$monthlyContextWritten && $key === 'temps_forts_mois' && $mode === 'modele') {
+                                $existing = trim((string) $value);
+                                $suggestions = array_values(array_filter(TogoleseEditorialCalendar::suggestions(
+                                    substr((string) ($item['periode_mois'] ?? ''), 0, 7)
+                                ), static function ($suggestion) use ($existing) {
+                                    return $existing === '' || stripos($existing, $suggestion) === false;
+                                }));
+                                $value = $existing === '' ? implode("\n", $suggestions)
+                                    : ($suggestions ? $existing . "\n\nSuggestions à vérifier :\n" . implode("\n", $suggestions) : $existing);
+                            }
+                            $row[$section][$key] = $section === 'mois' ? (string) $value : ($mode === 'modele' ? null : (string) $value);
+                        }
                     }
+                    $rows[] = $row;
+                    $monthlyContextWritten = true;
                 }
-                $rows[] = $row;
             }
             $format = $_GET['format'] ?? 'xlsx';
             if (!in_array($format, ['xlsx', 'csv'], true)) {
@@ -1105,13 +1163,15 @@ class CalendrierController extends Controller {
                 || $file['size'] > 2 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) {
                 throw new RuntimeException('Sélectionnez un fichier Excel (.xlsx) ou CSV de 2 Mo maximum.');
             }
-            [$rows, $errors] = EditorialSpreadsheet::read($file['tmp_name'], $format, $planId, $fields);
+            $allowedPlanIds = array_map('intval', array_keys($workspace['plan_map'] ?? [$planId => (int) $workspace['projet_id']]));
+            [$rows, $errors] = EditorialSpreadsheet::read($file['tmp_name'], $format, $planId, $fields, $allowedPlanIds);
             [$changes, $validationErrors] = $this->editorialChanges($rows, $workspace, $user);
             $_SESSION['editorial_preview'] = [
                 'token' => bin2hex(random_bytes(24)),
                 'user' => (int) ($user['id'] ?? 0),
                 'plan' => $planId,
                 'project' => (int) $workspace['projet_id'],
+                'plan_map' => $workspace['plan_map'] ?? [$planId => (int) $workspace['projet_id']],
                 'expires' => time() + 1800,
                 'changes' => $changes,
                 'errors' => array_merge($errors, $validationErrors),
@@ -1132,9 +1192,21 @@ class CalendrierController extends Controller {
                 unset($_SESSION['editorial_preview']);
                 throw new RuntimeException('Les données ou les accès ont changé. Préparez un nouvel aperçu.');
             }
+            $updatedMonthlyPlans = [];
             foreach ($freshChanges as $values) {
                 $id = $values['livrable_id'];
                 $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                $planId = (int) ($values['plan_id'] ?? $item['plan_mensuel_id']);
+                if (!empty($values['mois']) && !isset($updatedMonthlyPlans[$planId])) {
+                    $monthly = [
+                        'temps_forts_mois' => (string) ($item['temps_forts_mois'] ?? ''),
+                        'contexte_mois' => (string) ($item['contexte_mois'] ?? ''),
+                        'objectif_mois' => (string) ($item['objectif_mois'] ?? ''),
+                    ];
+                    $this->calendrierModel->updatePlanMonthlyContext($planId, array_replace($monthly, $values['mois']));
+                    $updatedMonthlyPlans[$planId] = true;
+                    $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                }
                 if ($values['contenu']) {
                     $_POST = $values['contenu'];
                     [$month, $content] = $this->buildContentWorkspacePayload($item);
@@ -1161,11 +1233,14 @@ class CalendrierController extends Controller {
                 }
                 PipelineService::syncContentStatusByDeliverable($id);
             }
-            $calendar = $this->calendrierModel->syncPlanCalendarTaskStatus($planId);
-            if (!empty($calendar['became_completed']) && !empty($calendar['id'])) {
-                PipelineService::unlockChildren((int) $calendar['id']);
+            foreach (array_unique(array_map(static function ($change) { return (int) ($change['plan_id'] ?? 0); }, $freshChanges)) as $planId) {
+                if ($planId <= 0) continue;
+                $calendar = $this->calendrierModel->syncPlanCalendarTaskStatus($planId);
+                if (!empty($calendar['became_completed']) && !empty($calendar['id'])) {
+                    PipelineService::unlockChildren((int) $calendar['id']);
+                }
+                PipelineService::syncContentReadinessForPlan($planId);
             }
-            PipelineService::syncContentReadinessForPlan($planId);
             $db->commit();
             unset($_SESSION['editorial_preview']);
             $this->flash('success', count($freshChanges) . ' livrable(s) mis à jour.');
@@ -1185,10 +1260,14 @@ class CalendrierController extends Controller {
 
     private function editorialPreview(array $workspace, array $user): ?array {
         $preview = $_SESSION['editorial_preview'] ?? null;
+        $planMap = $workspace['plan_map'] ?? [(int) $workspace['plan_mensuel_id'] => (int) $workspace['projet_id']];
+        $previewPlanMap = is_array($preview['plan_map'] ?? null) ? $preview['plan_map'] : [];
+        ksort($planMap);
+        ksort($previewPlanMap);
         if (!$preview || $preview['expires'] < time()
             || $preview['user'] !== (int) ($user['id'] ?? 0)
-            || $preview['plan'] !== (int) $workspace['plan_mensuel_id']
-            || $preview['project'] !== (int) $workspace['projet_id']) {
+            || $preview['project'] !== (int) $workspace['projet_id']
+            || $planMap !== $previewPlanMap) {
             return null;
         }
         return $preview;
@@ -1197,14 +1276,21 @@ class CalendrierController extends Controller {
     private function editorialChanges(array $rows, array $workspace, array $user): array {
         $changes = [];
         $errors = [];
+        $monthlyValuesByPlan = [];
         foreach ($rows as $row) {
             $id = $row['livrable_id'];
-            if (!$row['contenu'] && !$row['brief']) {
+            if (empty($row['contenu']) && empty($row['brief']) && empty($row['mois'])) {
                 continue;
             }
             $item = $this->calendrierModel->getContentWorkspace($id, $user);
-            if (!$item || (int) $item['plan_mensuel_id'] !== (int) $workspace['plan_mensuel_id']
-                || (int) $item['projet_id'] !== (int) $workspace['projet_id']) {
+            $rowPlanId = (int) ($row['plan_id'] ?? $workspace['plan_mensuel_id']);
+            $planMap = (array) ($workspace['plan_map'] ?? []);
+            $allowedProjectId = (int) ($planMap[$rowPlanId] ?? $workspace['projet_id']);
+            if (!$item || (int) $item['plan_mensuel_id'] !== $rowPlanId
+                || (int) $item['projet_id'] !== (int) $workspace['projet_id']
+                || (!$planMap && $rowPlanId !== (int) $workspace['plan_mensuel_id'])
+                || ($planMap && !array_key_exists($rowPlanId, $planMap))
+                || $allowedProjectId !== (int) $item['projet_id']) {
                 $errors[] = "Livrable $id hors du calendrier ou inaccessible.";
                 continue;
             }
@@ -1217,14 +1303,22 @@ class CalendrierController extends Controller {
                     continue;
                 }
             }
-            $change = ['livrable_id' => $id, 'titre' => $item['titre'], 'contenu' => [], 'brief' => [], 'avant' => []];
-            foreach (['contenu', 'brief'] as $section) {
+            $change = ['plan_id' => (int) $item['plan_mensuel_id'], 'livrable_id' => $id, 'titre' => $item['titre'], 'contenu' => [], 'brief' => [], 'mois' => [], 'avant' => []];
+            foreach (['contenu', 'brief', 'mois'] as $section) {
                 foreach ($row[$section] as $key => $value) {
-                    $current = $section === 'brief'
-                        ? ($item['brief'][$key] ?? '')
-                        : ($item['contenu_' . $key] ?? $item[$key] ?? '');
+                    if ($section === 'brief') $current = $item['brief'][$key] ?? '';
+                    elseif ($section === 'mois') $current = $item[$key] ?? '';
+                    else $current = $item['contenu_' . $key] ?? $item[$key] ?? '';
                     if ($key !== 'description_publication') {
                         $value = trim($value);
+                    }
+                    if ($section === 'mois') {
+                        $planId = (int) $item['plan_mensuel_id'];
+                        if (isset($monthlyValuesByPlan[$planId][$key]) && $monthlyValuesByPlan[$planId][$key] !== $value) {
+                            $errors[] = "Calendrier $planId : les valeurs du mois diffèrent entre plusieurs lignes ($key).";
+                        } else {
+                            $monthlyValuesByPlan[$planId][$key] = $value;
+                        }
                     }
                     $limit = [
                         'titre_brief' => 190, 'cta' => 190, 'hook_video' => 255,
@@ -1241,7 +1335,7 @@ class CalendrierController extends Controller {
                     }
                 }
             }
-            if ($change['contenu'] || $change['brief']) {
+            if ($change['contenu'] || $change['brief'] || $change['mois']) {
                 $changes[] = $change;
             }
         }

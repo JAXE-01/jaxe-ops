@@ -566,7 +566,7 @@ class CalendrierModel extends Model {
         $sql = "SELECT li.*, pm.periode_mois, pm.index_mois,
                        pm.contexte_mois, pm.objectif_mois, pm.temps_forts_mois,
                        p.nom AS projet_nom, p.id AS projet_id, p.client_id, p.campagne_id, p.canal_principal,
-                       c.entreprise AS client_nom,
+                       c.entreprise AS client_nom, c.secteur AS client_secteur,
                        ca.id AS campagne_id_context, ca.nom AS campagne_nom,
                        ct.id AS content_id, ct.type AS contenu_type, ct.sous_type AS contenu_sous_type, ct.nombre_pages_carrousel,
                        ct.sujet AS contenu_sujet, ct.message AS contenu_message, ct.objectif_publication, ct.cible_libre, ct.reseau_cible,
@@ -690,6 +690,20 @@ class CalendrierModel extends Model {
 
         $this->saveContentComposition($workspace, $contentPayload);
         $this->updateDeliverablePublicationSchedule($deliverableId, $workspace['plan_mensuel_id'], $contentPayload['date_prevue']);
+    }
+
+    public function updatePlanMonthlyContext($planId, array $payload): void {
+        $stmt = $this->db->prepare('UPDATE plans_mensuels
+            SET temps_forts_mois = :temps_forts_mois,
+                contexte_mois = :contexte_mois,
+                objectif_mois = :objectif_mois
+            WHERE id = :id');
+        $stmt->execute([
+            'temps_forts_mois' => (string) ($payload['temps_forts_mois'] ?? ''),
+            'contexte_mois' => (string) ($payload['contexte_mois'] ?? ''),
+            'objectif_mois' => (string) ($payload['objectif_mois'] ?? ''),
+            'id' => (int) $planId,
+        ]);
     }
 
         private function saveContentComposition(array $workspace, array $payload) {

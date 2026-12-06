@@ -4,6 +4,7 @@ class EditorialSpreadsheet {
     private const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     private const SHEETS = ['contenu' => 'Contenus', 'brief' => 'Briefs et Scripts'];
     private const ID_COLUMNS = ['plan_id', 'livrable_id', 'titre'];
+    private const CONTEXT_COLUMNS = ['client', 'secteur', 'projet', 'campagne', 'canal'];
 
     public static function download(string $format, int $plan, array $rows, array $fields, string $mode): void {
         $name = "editorial-$mode-$plan.$format";
@@ -43,7 +44,7 @@ class EditorialSpreadsheet {
     }
 
     private static function headers(array $fields): array {
-        $headers = self::ID_COLUMNS;
+        $headers = array_merge(self::ID_COLUMNS, self::CONTEXT_COLUMNS);
         foreach ($fields as $section => $keys) {
             foreach ($keys as $key) {
                 $headers[] = $section . '.' . $key;
@@ -53,7 +54,7 @@ class EditorialSpreadsheet {
     }
 
     private static function instructionRow(array $fields): array {
-        $row = ['INSTRUCTIONS', 'Ne pas modifier les identifiants.', 'Repère du calendrier : conserver le titre du livrable prévu.'];
+        $row = ['INSTRUCTIONS', 'Ne pas modifier les identifiants. [EFFACER] supprime une valeur; une cellule vide ne la modifie pas.', 'Repère du calendrier : conserver le titre prévu.', 'Secteur de la marque, ne pas modifier.', 'Informations de contexte, ne pas modifier.', 'Informations de contexte, ne pas modifier.', 'Informations de contexte, ne pas modifier.', 'Informations de contexte, ne pas modifier.'];
         foreach ($fields as $section => $keys) {
             foreach ($keys as $key) $row[] = self::fieldInstruction($section, $key);
         }
@@ -74,11 +75,28 @@ class EditorialSpreadsheet {
             'texte_script' => 'Texte final à prononcer, avec une formulation naturelle et un appel à l’action.',
             'instructions_visuelles' => 'Consignes internes de réalisation : plans, cadrage, ambiance, ressources et références. Ne pas confondre avec le texte public.',
         ];
-        return $section === 'brief' ? ($instructions[$key] ?? '') : '';
+        if ($section === 'brief') return $instructions[$key] ?? '';
+        if ($section === 'mois') {
+            return [
+                'temps_forts_mois' => 'Champ partagé par tout le calendrier : renseigner sur sa première ligne. Rappels d’événements préremplis; garder ceux qui concernent le client, retirer le reste et confirmer les dates mobiles/annuelles.',
+                'contexte_mois' => 'Champ partagé par tout le calendrier : renseigner sur sa première ligne. Contexte de marque, projet et campagne; ne pas inventer de faits client.',
+                'objectif_mois' => 'Champ partagé par tout le calendrier : renseigner sur sa première ligne. Objectif éditorial adapté à la marque, au secteur, au projet et à la campagne.',
+            ][$key] ?? '';
+        }
+        if ($section === 'contenu') {
+            return [
+                'sujet' => 'Sujet ou angle éditorial propre à ce livrable.',
+                'message' => 'Message principal à transmettre à la cible.',
+                'objectif_publication' => 'Objectif précis de cette publication.',
+                'cible_libre' => 'Public visé par cette publication.',
+            ][$key] ?? (strpos($key, 'tpack_') === 0 ? 'Donnée issue de la matrice client; la respecter, ne pas la remplacer par celle d’un autre client.' : '');
+        }
+        return '';
     }
 
     private static function cells(int $plan, array $row, array $fields): array {
-        $cells = [(string) $plan, (string) $row['livrable_id'], (string) $row['titre']];
+        $cells = [(string) ($row['plan_id'] ?? $plan), (string) $row['livrable_id'], (string) $row['titre']];
+        foreach (self::CONTEXT_COLUMNS as $key) $cells[] = (string) ($row[$key] ?? '');
         foreach ($fields as $section => $keys) {
             foreach ($keys as $key) {
                 $value = (string) ($row[$section][$key] ?? '');
@@ -102,6 +120,7 @@ class EditorialSpreadsheet {
         foreach (self::SHEETS as $section => $title) {
             ++$number;
             $sheetFields = [$section => $fields[$section]];
+            if (isset($fields['mois'])) $sheetFields['mois'] = $fields['mois'];
             $table = [self::headers($sheetFields), self::instructionRow($sheetFields)];
             foreach ($rows as $row) {
                 $table[] = self::cells($plan, $row, $sheetFields);
@@ -148,7 +167,7 @@ class EditorialSpreadsheet {
         return $xml;
     }
 
-    public static function read(string $path, string $format, int $plan, array $fields): array {
+    public static function read(string $path, string $format, int $plan, array $fields, array $allowedPlans = []): array {
         if ($format === 'xlsx') {
             self::requireExcelSupport();
             $tables = self::readWorkbook($path);
@@ -179,7 +198,9 @@ class EditorialSpreadsheet {
         $rows = [];
         $errors = [];
         foreach ($tables as $name => $table) {
-            $allowed = $name === 'CSV' ? $fields : [array_search($name, self::SHEETS, true) => $fields[array_search($name, self::SHEETS, true)]];
+            $sheetSection = $name === 'CSV' ? null : array_search($name, self::SHEETS, true);
+            $allowed = $name === 'CSV' ? $fields : [$sheetSection => $fields[$sheetSection]];
+            if ($sheetSection !== null && isset($fields['mois'])) $allowed['mois'] = $fields['mois'];
             $headers = array_map(static fn($cell) => trim((string) $cell), array_shift($table) ?? []);
             if (array_diff(self::ID_COLUMNS, $headers) || array_diff($headers, self::headers($allowed))
                 || count(array_unique($headers)) !== count($headers)) {
@@ -199,12 +220,20 @@ class EditorialSpreadsheet {
                 }
                 $data = array_combine($headers, array_pad($line, count($headers), ''));
                 $id = filter_var($data['livrable_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-                if ($id === false || (string) $data['plan_id'] !== (string) $plan || isset($seen[$id])) {
+                $rowPlan = filter_var($data['plan_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $planAllowed = $rowPlan !== false && ($allowedPlans
+                    ? in_array((int) $rowPlan, array_map('intval', $allowedPlans), true)
+                    : (string) $rowPlan === (string) $plan);
+                if ($id === false || !$planAllowed || isset($seen[$id])) {
                     $errors[] = "$label : identifiant absent, en double ou hors du calendrier.";
                     continue;
                 }
                 $seen[$id] = true;
-                $rows[$id] ??= ['livrable_id' => $id, 'contenu' => [], 'brief' => []];
+                $rows[$id] ??= ['plan_id' => (int) $rowPlan, 'livrable_id' => $id, 'contenu' => [], 'brief' => [], 'mois' => []];
+                if ((int) $rows[$id]['plan_id'] !== (int) $rowPlan) {
+                    $errors[] = "$label : le livrable est associé à plusieurs calendriers.";
+                    continue;
+                }
                 foreach ($allowed as $section => $keys) {
                     foreach ($keys as $key) {
                         $value = (string) ($data[$section . '.' . $key] ?? '');

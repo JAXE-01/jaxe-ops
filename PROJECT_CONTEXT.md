@@ -8,4 +8,6 @@ L’échange éditorial utilise un classeur Excel à deux onglets ou un CSV à u
 
 La connexion persistante autorise un retour pendant 90 jours sur l’appareil. Cookie HttpOnly, jeton aléatoire avec empreinte en base, révocation à la déconnexion et contrôle du statut actif et du mot de passe lors de la restauration.
 
+Les champs généraux du mois (temps forts, contexte et objectif) sont partagés au niveau du calendrier mensuel et échangeables dans le modèle Excel/CSV. Le calendrier éditorial togolais préremplit les événements fixes et des rappels sans date précise pour les fêtes mobiles ou événements annuels à confirmer; il guide l’équipe sans imposer de contenu hors secteur du client.
+
 La publication sociale dispose d’une file de traitement et d’un historique. Instagram réutilise le conteneur média lors des relances. La tâche Publication se termine lorsque l’envoi est confirmé. L’écran Comptes sociaux permet de connecter LinkedIn et TikTok via OAuth. LinkedIn prend en charge la publication texte d’un profil avec `w_member_social`. TikTok permet de lier le profil et, avec `video.list`, de collecter ses vidéos. La publication TikTok nécessite un adaptateur et l’approbation de Content Posting API.
