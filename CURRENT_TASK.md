@@ -50,7 +50,7 @@ Après import, synchroniser le statut du brief et sa tâche de workflow selon le
 
 ## État actuel
 
-Les règles de statut et de validation des briefs sont réalisées localement. L’indicateur de complétion interactif est également présent et actualise le compteur avec la réponse d’autosauvegarde. Les changements ne sont pas encore poussés.
+Les règles de statut et de validation des briefs sont poussées sur `main` dans le commit `ee745a5`. L’indicateur de complétion interactif actualise le compteur avec la réponse d’autosauvegarde.
 
 ## Problèmes rencontrés
 
@@ -58,7 +58,7 @@ Aucune recette MySQL ni vérification navigateur effectuée pour ce changement.
 
 ## Prochaine étape
 
-Pousser les changements sur `main`; ensuite, vérifier sur l’instance MySQL les imports par chargé de communication et manager, le réglage d’approbation et le traitement groupé des briefs.
+Vérifier sur l’instance MySQL les imports par chargé de communication et manager, le réglage d’approbation et le traitement groupé des briefs; contrôler aussi le rendu du compteur après autosauvegarde.
 
 ## Tests
 
