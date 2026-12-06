@@ -1,31 +1,40 @@
 # Tâche actuelle
 
-Activer la connexion persistante de Jaxe Ops.
+Créer les espaces d’import éditorial et de validation groupée accessibles depuis le menu latéral.
 
 ## Objectif
 
-Conserver l’accès pendant 90 jours sur l’appareil après fermeture du navigateur.
+Permettre de télécharger le modèle ou l’export d’un calendrier, importer un classeur Excel ou CSV avec aperçu/confirmation, et traiter plusieurs validations internes ou client en une opération.
 
 ## Travail réalisé
 
-Cookie HttpOnly et empreinte du jeton en base. Restauration avec statut et rôles courants. Déconnexion et connexion sans option révoquent le jeton. Un changement de mot de passe empêche sa réutilisation.
+- Ajout des routes `/import-masse` et `/validation-masse` vers le contrôleur Calendrier.
+- Ajout des deux pages au menu latéral et au groupe Contenus & livrables.
+- Page Import : choix projet/mois, téléchargements Excel et CSV (modèle et export), envoi Excel/CSV, aperçu des valeurs avant/après et confirmation; réutilise les validations d’accès et le flux d’import éditorial existant.
+- Page Validations : liste des validations en attente, sélection groupée, décision et commentaire commun; recontrôle des droits, de l’état et des prérequis client, met à jour les tâches et synchronise le pipeline.
+- Les formulaires POST héritent de la protection CSRF du contrôleur.
 
 ## Fichiers importants
 
-RememberLogin.php, AuthController.php, Controller.php, auth/login.php, migration 20261119_001_remember_login.sql et scripts/remember-login-regression-check.php.
+- `app/core/Router.php`
+- `app/controllers/CalendrierController.php`
+- `app/views/layouts/main.php`
+- `app/views/import-masse/index.php`
+- `app/views/validation-masse/index.php`
 
 ## État actuel
 
-Implémentation et recette terminées. Durée fixe de 90 jours après connexion avec mot de passe. Migration appliquée dans une base MariaDB 10.4 jetable. Redirection racine Windows corrigée dans config/config.php.
+Implémentation terminée et prête sur `main`. Vérification de syntaxe PHP 8.0 et `git diff --check` réussis. Pas de recette navigateur ni d’essai d’écriture MySQL effectué.
 
 ## Problèmes rencontrés
 
-Le schéma historique nécessite les contournements d’initialisation déjà documentés pour une base vierge. Aucun problème détecté dans la migration auth_remember_tokens.
+Aucun blocage détecté. Les comptes opérationnels restent limités aux tâches de leur périmètre via les méthodes de workspace existantes.
 
 ## Prochaine étape
 
-Déployer main puis appliquer les migrations selon la procédure habituelle.
+Déployer puis réaliser une recette utilisateur de l’import et des validations en masse.
 
 ## Tests
 
-Syntaxe PHP et régression SQLite réussies. Recette Chrome avec MariaDB réussie pour connexion avec option, cookie HttpOnly et SameSite Lax de 90 jours, nouveau contexte navigateur conservant uniquement le cookie persistant, restauration, déconnexion, rejet du jeton révoqué et connexion sans option. Base et serveurs de recette arrêtés et supprimés.
+- `C:/xampp/php/php.exe -l` sur Router, CalendrierController et les deux vues : réussi.
+- `git diff --check` : réussi.

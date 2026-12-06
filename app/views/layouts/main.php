@@ -71,6 +71,20 @@ $mainNavItems = [
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v8m0-8 6-2m-6 2-6-2m6 2 5 5m-5-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
+        'label' => 'Import en masse',
+        'href' => route_url('/import-masse'),
+        'match' => [route_url('/import-masse')],
+        'permission' => 'calendar.view',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    ],
+    [
+        'label' => 'Validations en masse',
+        'href' => route_url('/validation-masse'),
+        'match' => [route_url('/validation-masse')],
+        'permission' => 'calendar.view',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6M4 3h16v18H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    ],
+    [
         'label' => 'Clients',
         'href' => route_url('/client'),
         'match' => [route_url('/client')],
@@ -291,7 +305,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
                     $navLabel = (string) ($item['label'] ?? '');
                     if (in_array($navLabel, ['Dashboard', 'Démarrage', 'Calendrier global', 'Pilotage', 'Clients', 'Projets'], true)) {
                         $navGroup = 'Espace de travail';
-                    } elseif (in_array($navLabel, ['Matrice de creation', 'Publications', 'Comptes sociaux', 'Statistiques & rapports', 'Documentation', 'Realisations', 'Export documents'], true)) {
+                    } elseif (in_array($navLabel, ['Matrice de creation', 'Publications', 'Comptes sociaux', 'Statistiques & rapports', 'Documentation', 'Realisations', 'Export documents', 'Import en masse', 'Validations en masse'], true)) {
                         $navGroup = 'Contenus & livrables';
                     } else {
                         $navGroup = 'Administration';

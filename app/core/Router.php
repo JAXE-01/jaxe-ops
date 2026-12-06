@@ -15,6 +15,11 @@ class Router {
         $controllerName = !empty($segments[0]) ? $this->resolveControllerName($segments[0]) : 'HomeController';
         $method = isset($segments[1]) ? $this->resolveMethodName($segments[1]) : 'index';
         $params = array_slice($segments, 2);
+        if (!empty($segments[0]) && in_array($segments[0], ['import-masse', 'validation-masse'], true)) {
+            $controllerName = 'CalendrierController';
+            $method = $segments[0] === 'import-masse' ? 'importMasse' : 'validationMasse';
+            $params = [];
+        }
         if (!empty($segments[0]) && in_array($segments[0], ['login', 'logout'], true)) {
             $controllerName = 'AuthController';
             $method = $segments[0];

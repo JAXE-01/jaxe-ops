@@ -22,6 +22,100 @@ class CalendrierController extends Controller {
         $this->calendrierModel = new CalendrierModel();
     }
 
+    public function importMasse() {
+        $user = $this->currentUser() ?? [];
+        $projects = $this->calendrierModel->getProjectsOverview($user, ['month' => WorkingMonth::resolve($_GET['month'] ?? null)]);
+        $projectId = (int) ($_POST['project_id'] ?? $_GET['project_id'] ?? ($projects[0]['id'] ?? 0));
+        $month = WorkingMonth::resolve($_POST['month'] ?? $_GET['month'] ?? null);
+        $calendar = $projectId > 0 ? $this->calendrierModel->getProjectCalendar($projectId, $month . '-01', $user) : null;
+        if (!empty($calendar['selectedMonth'])) $month = substr((string) $calendar['selectedMonth'], 0, 7);
+        $plan = !empty($calendar['plans'][0]) ? $calendar['plans'][0] : null;
+        $workspace = $plan ? ['plan_mensuel_id' => (int) $plan['id'], 'projet_id' => (int) $projectId] : null;
+        $error = '';
+        if ($workspace && $this->isPost()) {
+            try { $this->transferEditorialFile($workspace, $user); }
+            catch (Throwable $exception) { $error = $exception->getMessage(); }
+        }
+        if (isset($_GET['editorial_file']) && $workspace && !$this->isPost()) {
+            try { $this->transferEditorialFile($workspace, $user); }
+            catch (Throwable $exception) { $error = $exception->getMessage(); }
+        }
+        $this->render('import-masse/index', [
+            'pageTitle' => 'Import éditorial en masse', 'projects' => $projects, 'projectId' => $projectId,
+            'month' => $month, 'calendar' => $calendar, 'plan' => $plan,
+            'preview' => $workspace ? $this->editorialPreview($workspace, $user) : null,
+            'error' => $error, 'canImport' => $this->canManageContentSetup($user),
+        ]);
+    }
+
+    public function validationMasse() {
+        $user = $this->currentUser() ?? [];
+        $projects = $this->calendrierModel->getProjectsOverview($user, ['month' => WorkingMonth::resolve($_GET['month'] ?? null)]);
+        $projectId = (int) ($_POST['project_id'] ?? $_GET['project_id'] ?? ($projects[0]['id'] ?? 0));
+        $month = WorkingMonth::resolve($_POST['month'] ?? $_GET['month'] ?? null);
+        $calendar = $projectId > 0 ? $this->calendrierModel->getProjectCalendar($projectId, $month . '-01', $user) : null;
+        if (!empty($calendar['selectedMonth'])) $month = substr((string) $calendar['selectedMonth'], 0, 7);
+        $pending = [];
+        if ($calendar && !empty($calendar['plans'][0])) {
+            $planData = $calendar['plans'][0];
+            $taskRows = (array) ($planData['month_tasks'] ?? []);
+            foreach ((array) ($planData['deliverables'] ?? []) as $deliverable) {
+                foreach ((array) ($deliverable['tasks'] ?? []) as $task) {
+                    $task['livrable_titre'] = $deliverable['titre'] ?? '';
+                    $task['date_prevue'] = $deliverable['date_prevue'] ?? '';
+                    $taskRows[] = $task;
+                }
+            }
+            foreach ($taskRows as $task) {
+                if (!in_array((string) ($task['type_tache'] ?? ''), ['Validation interne', 'Validation client'], true)
+                    || !in_array((string) ($task['statut'] ?? ''), ['En cours', 'A faire'], true)
+                    || in_array((string) ($task['validation_decision'] ?? ''), ['Valide', 'Non valide'], true)) continue;
+                $pending[(int) $task['id']] = $task;
+            }
+        }
+        $message = '';
+        if ($this->isPost() && (string) ($_POST['bulk_action'] ?? '') === 'apply') {
+            $decision = (string) ($_POST['decision'] ?? '');
+            $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['task_ids'] ?? [])))));
+            if (!in_array($decision, ['Valide', 'Non valide'], true) || !$ids) $message = 'Choisissez au moins une validation et une décision.';
+            else {
+                $db = Database::getConnection(); $db->beginTransaction();
+                try {
+                    foreach ($ids as $id) {
+                        $task = $this->calendrierModel->getTaskWorkspace($id, $user);
+                        if (!$task || !isset($pending[$id]) || (int) ($task['plan_mensuel_id'] ?? 0) !== (int) ($calendar['plans'][0]['id'] ?? 0)) throw new RuntimeException('Une tâche sélectionnée est inaccessible ou n’est plus en attente. Rechargez la page.');
+                        $this->assertWorkspaceCapability($task, 'validation', true);
+                        $status = $decision === 'Valide' ? 'Terminee' : 'En cours';
+                        $comment = trim((string) ($_POST['comment'] ?? ''));
+                        if ($decision === 'Valide') $this->validateFinalApprovalRequirements($task, $status, $decision);
+                        $this->calendrierModel->saveTaskWorkflow($id, [
+                            'statut' => $status, 'notes' => (string) ($task['notes'] ?? ''),
+                            'fichiers_livres' => (string) ($task['fichiers_livres'] ?? '[]'),
+                            'validation_decision' => $decision, 'note_sur_10' => $task['note_sur_10'] ?? null,
+                            'validation_commentaire' => $comment, 'publication_reseaux' => (string) ($task['publication_reseaux'] ?? '[]'),
+                        ]);
+                        $this->calendrierModel->recordInternalValidationDecision($id, $decision, $comment);
+                        if ($decision === 'Non valide' && !empty($task['livrable_item_id'])) $this->calendrierModel->markCreativeTaskAsInvalidForDeliverable((int) $task['livrable_item_id']);
+                        if (!empty($task['livrable_item_id'])) {
+                            $this->calendrierModel->syncDeliverableStatus((int) $task['livrable_item_id']);
+                            PipelineService::syncContentStatusByDeliverable((int) $task['livrable_item_id']);
+                        }
+                        if ($status === 'Terminee') PipelineService::unlockChildren($id);
+                    }
+                    $db->commit(); $this->flash('success', count($ids) . ' validation(s) mise(s) à jour.');
+                    $this->redirect('/validation-masse?project_id=' . $projectId . '&month=' . urlencode($month));
+                } catch (Throwable $exception) {
+                    if ($db->inTransaction()) $db->rollBack();
+                    $message = $exception->getMessage();
+                }
+            }
+        }
+        $this->render('validation-masse/index', [
+            'pageTitle' => 'Validations en masse', 'projects' => $projects, 'projectId' => $projectId,
+            'month' => $month, 'calendar' => $calendar, 'pending' => $pending, 'message' => $message,
+        ]);
+    }
+
     public function index() {
         $currentUser = $this->currentUser();
         $settingsModel = new SettingsModel();
