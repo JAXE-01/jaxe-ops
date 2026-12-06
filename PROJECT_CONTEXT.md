@@ -10,4 +10,8 @@ La connexion persistante autorise un retour pendant 90 jours sur l’appareil. C
 
 Les champs généraux du mois (temps forts, contexte et objectif) sont partagés au niveau du calendrier mensuel et échangeables dans le modèle Excel/CSV. Le calendrier éditorial togolais préremplit les événements fixes et des rappels sans date précise pour les fêtes mobiles ou événements annuels à confirmer; il guide l’équipe sans imposer de contenu hors secteur du client.
 
+Dans la fiche contenu, l’indicateur de complétion doit identifier les champs essentiels non renseignés et permettre d’y accéder directement, en ouvrant la bonne section. Le profil solo/équipe reste une évolution UX à concevoir au niveau du projet.
+
+Les règles de validation configurent séparément l’approbation du brief/script, la validation interne et la validation client. Un import par un manager valide le brief et sa tâche de workflow; un import par un chargé de communication le laisse en attente si le projet exige une approbation, sinon il le termine automatiquement. Les briefs en attente se traitent aussi depuis Validations en masse. La progression du pipeline respecte les tâches parentes déjà terminées.
+
 La publication sociale dispose d’une file de traitement et d’un historique. Instagram réutilise le conteneur média lors des relances. La tâche Publication se termine lorsque l’envoi est confirmé. L’écran Comptes sociaux permet de connecter LinkedIn et TikTok via OAuth. LinkedIn prend en charge la publication texte d’un profil avec `w_member_social`. TikTok permet de lier le profil et, avec `video.list`, de collecter ses vidéos. La publication TikTok nécessite un adaptateur et l’approbation de Content Posting API.

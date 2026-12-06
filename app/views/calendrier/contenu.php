@@ -22,7 +22,7 @@ foreach(['tpack_target'=>'targets','tpack_objective'=>'objectives','tpack_proble
  if($saved!==''&&!in_array($saved,$tpackRefs[$key],true))$tpackRefs[$key][]=$saved;
 }
 ?>
-<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/content-compact.css')) ?>"><link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/content-density.css')) ?>"><link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/content-completion.css')) ?>"><script src="<?= htmlspecialchars(app_url('/public/assets/content-date-picker.js')) ?>" defer></script><section class="panel content-workspace-hero" data-page-client="<?= htmlspecialchars($deliverable['client_nom']) ?>">
+<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/content-compact.css')) ?>"><link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/content-density.css')) ?>"><link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/content-completion.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/content-completion.css'))) ?>"><script src="<?= htmlspecialchars(app_url('/public/assets/content-date-picker.js')) ?>" defer></script><section class="panel content-workspace-hero" data-page-client="<?= htmlspecialchars($deliverable['client_nom']) ?>">
     <div class="panel-head">
         <div>
             <h2>Fiche contenu</h2>
@@ -54,10 +54,18 @@ foreach(['tpack_target'=>'targets','tpack_objective'=>'objectives','tpack_proble
     <button type="button" class="is-active" data-workspace-target="month"><span>01</span>Informations générales du mois</button>
     <button type="button" data-workspace-target="content"><span>02</span>Informations spécifiques du contenu</button>
     <?php if (!empty($briefEditUrl)): ?><button type="button" data-workspace-target="script"><span>03</span><?= ($deliverable['type_livrable'] ?? '') === 'Video' ? 'Script vidéo' : 'Brief créatif' ?></button><?php endif; ?>
-    <div class="workbench-progress" title="<?= $completed ?> éléments renseignés sur <?= count($contentRequirements) ?>"><strong><?= $completed ?>/<?= count($contentRequirements) ?></strong><progress max="<?= count($contentRequirements) ?>" value="<?= $completed ?>"></progress></div>
+    <div class="workbench-progress" data-progress-container>
+        <button type="button" class="workbench-progress-trigger" data-content-completion-toggle aria-expanded="false" aria-controls="contentCompletionPanel">
+            <strong data-completion-count><?= $completed ?>/<?= count($contentRequirements) ?></strong>
+            <span data-completion-summary><?= count($contentRequirements) - $completed > 0 ? 'Voir ce qui manque' : 'Tout est renseigné' ?></span>
+            <progress max="<?= count($contentRequirements) ?>" value="<?= $completed ?>" aria-label="Progression de la fiche"></progress>
+        </button>
+        <div class="content-completion-panel" id="contentCompletionPanel" data-content-completion hidden aria-live="polite"></div>
+    </div>
 </nav>
-<script type="application/json" data-completion-initial><?= json_encode($contentRequirements,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?></script>
-<script src="<?= htmlspecialchars(app_url('/public/assets/content-completion.js')) ?>" defer></script>
+<?php $completionRequirementsForView = array_map(static function ($item) use ($canEdit) { $item['actionable'] = $canEdit; return $item; }, $contentRequirements); ?>
+<script type="application/json" data-completion-initial><?= json_encode($completionRequirementsForView,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?></script>
+<script src="<?= htmlspecialchars(app_url('/public/assets/content-completion.js?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/content-completion.js'))) ?>" defer></script>
 <?php require __DIR__.'/matrix-selector.php'; ?>
 <?php $editorialFileUrl = route_url('/calendrier/contenu/' . (int) $deliverable['id']); ?>
 <details class="panel"<?= !empty($editorialPreview) ? ' open' : '' ?>>

@@ -806,7 +806,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                 <label class="field">
                     <span>Statut</span>
                     <select name="statut">
-                        <?php foreach (['A faire', 'En cours', 'Valide'] as $option): ?>
+                        <?php foreach (['A faire', 'En cours', 'En attente de validation', 'Valide'] as $option): ?>
                             <option value="<?= htmlspecialchars($option) ?>" <?= (($brief['statut'] ?? 'A faire') === $option) ? 'selected' : '' ?>><?= htmlspecialchars($option) ?></option>
                         <?php endforeach; ?>
                     </select>

@@ -119,14 +119,25 @@ class PipelineService {
 
     public static function unlockChildren($taskId) {
         $pdo = Database::getConnection();
-        $stmt = $pdo->prepare("UPDATE taches_pipeline
-            SET statut = :new_status
-            WHERE parent_task_id = :parent_task_id
-              AND statut IN ('Bloquee', 'Annulee')");
-        $stmt->execute([
-            'new_status' => 'A faire',
-            'parent_task_id' => $taskId
-        ]);
+        $visited = [];
+        $unlock = function ($parentId) use (&$unlock, &$visited, $pdo) {
+            $parentId = (int) $parentId;
+            if ($parentId <= 0 || isset($visited[$parentId])) return;
+            $visited[$parentId] = true;
+            $stmt = $pdo->prepare("UPDATE taches_pipeline SET statut = 'A faire' WHERE parent_task_id = ? AND statut IN ('Bloquee', 'Annulee')");
+            $stmt->execute([$parentId]);
+            $children = $pdo->prepare("SELECT id FROM taches_pipeline WHERE parent_task_id = ? AND statut = 'Terminee'");
+            $children->execute([$parentId]);
+            foreach ($children->fetchAll(PDO::FETCH_COLUMN) as $completedChild) $unlock((int) $completedChild);
+        };
+        $unlock($taskId);
+    }
+
+    public static function unlockChildrenIfParentCompleted($taskId) {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("SELECT parent.statut FROM taches_pipeline child LEFT JOIN taches_pipeline parent ON parent.id = child.parent_task_id WHERE child.id = ? LIMIT 1");
+        $stmt->execute([(int) $taskId]);
+        if ($stmt->fetchColumn() === 'Terminee') self::unlockChildren((int) $taskId);
     }
 
     public static function syncContentReadinessForPlan($planId) {

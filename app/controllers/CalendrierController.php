@@ -94,6 +94,15 @@ class CalendrierController extends Controller {
                     $task['livrable_titre'] = $deliverable['titre'] ?? '';
                     $task['date_prevue'] = $deliverable['date_prevue'] ?? '';
                     $taskRows[] = $task;
+                    if (in_array((string) ($task['type_tache'] ?? ''), ['Brief', 'Script'], true)
+                        && in_array((string) ($task['statut'] ?? ''), ['A faire', 'En cours'], true)) {
+                        $briefWorkspace = $this->calendrierModel->getDeliverableWorkspace((int) ($deliverable['id'] ?? 0), $user);
+                        if ((string) ($briefWorkspace['brief']['statut'] ?? '') === 'En attente de validation') {
+                            $task['approval_kind'] = 'brief';
+                            $task['type_tache'] = 'Validation du ' . strtolower((string) $task['type_tache']);
+                            $pending[(int) $task['id']] = $task;
+                        }
+                    }
                 }
             }
             foreach ($taskRows as $task) {
@@ -117,6 +126,12 @@ class CalendrierController extends Controller {
                         $this->assertWorkspaceCapability($task, 'validation', true);
                         $status = $decision === 'Valide' ? 'Terminee' : 'En cours';
                         $comment = trim((string) ($_POST['comment'] ?? ''));
+                        if (($pending[$id]['approval_kind'] ?? '') === 'brief') {
+                            if (!$this->canManageBoardActions($user)) throw new RuntimeException('Seuls un manager ou un responsable d’équipe peut valider un brief.');
+                            $deliverable = $this->calendrierModel->getDeliverableWorkspace((int) ($task['livrable_item_id'] ?? 0), $user);
+                            if (!$deliverable || !ValidationPolicy::briefRequires($db, (int) $task['projet_id'], (int) $task['livrable_item_id'])) throw new RuntimeException('Ce brief ne nécessite plus de validation. Rechargez la page.');
+                            $this->calendrierModel->updateBriefStatusByDeliverable((int) $task['livrable_item_id'], $decision === 'Valide' ? 'Valide' : 'En cours');
+                        }
                         if ($decision === 'Valide') $this->validateFinalApprovalRequirements($task, $status, $decision);
                         $this->calendrierModel->saveTaskWorkflow($id, [
                             'statut' => $status, 'notes' => (string) ($task['notes'] ?? ''),
@@ -130,7 +145,10 @@ class CalendrierController extends Controller {
                             $this->calendrierModel->syncDeliverableStatus((int) $task['livrable_item_id']);
                             PipelineService::syncContentStatusByDeliverable((int) $task['livrable_item_id']);
                         }
-                        if ($status === 'Terminee') PipelineService::unlockChildren($id);
+                        if ($status === 'Terminee') {
+                            if (($pending[$id]['approval_kind'] ?? '') === 'brief') PipelineService::unlockChildrenIfParentCompleted($id);
+                            else PipelineService::unlockChildren($id);
+                        }
                     }
                     $db->commit(); $this->flash('success', count($ids) . ' validation(s) mise(s) à jour.');
                     $this->redirect('/validation-masse?project_id=' . $projectId . '&month=' . urlencode($month));
@@ -758,16 +776,26 @@ class CalendrierController extends Controller {
                     }
 
                     [$briefPayload, $deliverablePayload, $taskPayload] = $this->buildDeliverablePayload($deliverable, ($task['type_tache'] ?? '') === 'Script');
+                    $isManager = $this->canManageBoardActions($this->currentUser());
+                    $requiresBriefApproval = ValidationPolicy::briefRequires(Database::getConnection(), (int) $task['projet_id'], (int) $deliverable['id']);
+                    if (($briefPayload['statut'] ?? '') === 'Valide' && !$isManager && $requiresBriefApproval) {
+                        $briefPayload['statut'] = 'En attente de validation';
+                        if ($taskPayload) {
+                            $taskPayload['update']['statut'] = 'En cours';
+                            $taskPayload['update']['validation_decision'] = 'En attente';
+                        }
+                    } elseif (($briefPayload['statut'] ?? '') === 'Valide' && $taskPayload) {
+                        $taskPayload['update']['validation_decision'] = $isManager ? 'Valide' : 'Non requis';
+                        $taskPayload['update']['validation_commentaire'] = $isManager ? 'Brief validé par un manager.' : 'Validation du brief non requise selon la règle du projet.';
+                    }
                     $this->calendrierModel->saveDeliverableBrief((int) $deliverable['id'], $briefPayload, $deliverablePayload);
                     (new SocialPublishingModel())->syncPendingCaptionForContent((int) ($briefPayload['contenu_id'] ?? 0), EditorialDescription::plain($briefPayload['description_publication']));
                     if ($taskPayload !== null) {
                         $this->calendrierModel->saveTaskWorkflow((int) $taskPayload['id'], $taskPayload['update']);
+                        if ($isManager && ($briefPayload['statut'] ?? '') === 'Valide') $this->calendrierModel->recordInternalValidationDecision((int) $taskPayload['id'], 'Valide', 'Brief validé par un manager.');
                         if ($taskPayload['update']['statut'] === 'Terminee') {
-                            PipelineService::unlockChildren((int) $taskPayload['id']);
+                            PipelineService::unlockChildrenIfParentCompleted((int) $taskPayload['id']);
                         }
-                    }
-                    if ((string) ($briefPayload['statut'] ?? '') === 'Valide') {
-                        PipelineService::unlockChildren((int) $taskId);
                     }
                     $this->calendrierModel->syncDeliverableStatus((int) $deliverable['id']);
                     PipelineService::syncContentStatusByDeliverable((int) $deliverable['id']);
@@ -1223,8 +1251,30 @@ class CalendrierController extends Controller {
                     $existing = $item['brief'] ?? [];
                     $_POST = array_replace($existing, $values['brief']);
                     $_POST['page_messages'] = array_column((array) ($existing['pages_carrousel'] ?? []), 'message');
-                    [$brief, $deliverable] = $this->buildDeliverablePayload($item, $isVideo);
+                    [$brief, $deliverable, $taskPayload] = $this->buildDeliverablePayload($item, $isVideo);
+                    $managerImport = $this->canManageBoardActions($user);
+                    $requiresApproval = ValidationPolicy::briefRequires($db, (int) $item['projet_id'], (int) $id);
+                    if ($managerImport || !$requiresApproval) {
+                        $brief['statut'] = 'Valide';
+                        if ($taskPayload) {
+                            $taskPayload['update']['statut'] = 'Terminee';
+                            $taskPayload['update']['validation_decision'] = $managerImport ? 'Valide' : 'Non requis';
+                            $taskPayload['update']['validation_commentaire'] = $managerImport ? 'Brief validé lors de l’import par un manager.' : 'Validation du brief non requise selon la règle du projet.';
+                        }
+                    } else {
+                        $brief['statut'] = 'En attente de validation';
+                        if ($taskPayload) {
+                            $taskPayload['update']['statut'] = 'En cours';
+                            $taskPayload['update']['validation_decision'] = 'En attente';
+                            $taskPayload['update']['validation_commentaire'] = '';
+                        }
+                    }
                     $this->calendrierModel->saveDeliverableBrief($id, $brief, $deliverable);
+                    if ($taskPayload) {
+                        $this->calendrierModel->saveTaskWorkflow((int) $taskPayload['id'], $taskPayload['update']);
+                        if ($managerImport) $this->calendrierModel->recordInternalValidationDecision((int) $taskPayload['id'], 'Valide', 'Brief validé lors de l’import par un manager.');
+                        if ($taskPayload['update']['statut'] === 'Terminee') PipelineService::unlockChildrenIfParentCompleted((int) $taskPayload['id']);
+                    }
                     if (array_key_exists('description_publication', $values['brief'])) {
                         (new SocialPublishingModel())->syncPendingCaptionForContent(
                             (int) ($brief['contenu_id'] ?? 0), EditorialDescription::plain($brief['description_publication'])
@@ -1811,6 +1861,7 @@ class CalendrierController extends Controller {
     }
 
     private function mapBriefStatusToTaskStatus($briefStatus) {
+        if ($briefStatus === 'En attente de validation') return 'En cours';
         if ($briefStatus === 'Valide') {
             return 'Terminee';
         }

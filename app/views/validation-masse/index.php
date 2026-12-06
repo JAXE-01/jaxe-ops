@@ -1,7 +1,7 @@
 <?php $projects = is_array($projects ?? null) ? $projects : []; $pending = is_array($pending ?? null) ? $pending : []; ?>
 <section class="panel">
     <h2>Traiter plusieurs validations</h2>
-    <p>Les validations client restent soumises aux mêmes exigences de fichiers que dans chaque livrable. La décision et le commentaire seront appliqués à toutes les tâches sélectionnées.</p>
+    <p>Les briefs en attente apparaissent ici avec les validations interne et client. La décision et le commentaire seront appliqués à toutes les tâches sélectionnées.</p>
     <?php if (!empty($message)): ?><div class="flash error"><?= htmlspecialchars($message) ?></div><?php endif; ?>
     <form method="get" action="<?= htmlspecialchars(route_url('/validation-masse')) ?>" class="form-grid">
         <label>Projet<select name="project_id" required><?php foreach ($projects as $project): ?><option value="<?= (int) $project['id'] ?>" <?= (int) $project['id'] === (int) $projectId ? 'selected' : '' ?>><?= htmlspecialchars($project['nom'] ?? $project['projet_nom'] ?? ('Projet ' . $project['id'])) ?></option><?php endforeach; ?></select></label>

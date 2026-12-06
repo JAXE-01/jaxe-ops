@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Finaliser le modèle d’import dynamique avec les informations générales et les temps forts des mois sélectionnés.
+Fiabiliser le statut des briefs importés, permettre leur validation groupée et garder à jour le compteur de complétion pendant l’autosauvegarde.
 
 ## Objectif
 
-Permettre d’importer et d’exporter en masse plusieurs mois d’un projet, avec une section mensuelle partagée, des repères événementiels togolais préremplis et le contexte propre au client pour aider l’équipe et les outils IA.
+Après import, synchroniser le statut du brief et sa tâche de workflow selon le rôle de l’importateur et la règle d’approbation du projet. Proposer l’approbation groupée des briefs. Maintenir l’indicateur de complétion à jour après autosauvegarde.
 
 ## Travail réalisé
 
@@ -19,6 +19,15 @@ Permettre d’importer et d’exporter en masse plusieurs mois d’un projet, av
 - Ajout de la sélection de plusieurs mois dans Import en masse, avec contexte client/projet/campagne/canal sur chaque ligne et restriction d’import aux calendriers sélectionnés.
 - Ajout de suggestions d’événements togolais dans les modèles selon le mois et l’année, y compris Saint-Valentin, fêtes nationales, journées internationales, fêtes chrétiennes mobiles et rappels de fêtes musulmanes/traditionnelles à confirmer.
 - Préremplissage des temps forts sur la fiche de contenu lorsqu’ils sont encore vides.
+- Rendu du compteur de complétion cliquable avec panneau listant les éléments manquants et ceux déjà renseignés.
+- Clic sur un élément manquant : ouverture de la section « Mois » ou « Contenu », puis focus sur le champ associé; pour la cible, le champ libre sert de solution de repli si le persona n’est pas disponible.
+- Correction du calcul : le sujet du livrable ne remplace plus un sujet éditorial; une campagne liée ne remplace plus l’objectif du mois.
+- Mise en forme du panneau pour mobile et cache-busting des ressources JS/CSS actualisées.
+- Ajout d’une règle de validation de brief/script, au niveau entreprise et projet; les anciens contenus conservent une validation requise par défaut.
+- À l’import, le manager valide le brief et termine la tâche; le chargé de communication laisse le brief en attente si la règle l’exige, ou le termine automatiquement si aucune approbation n’est requise.
+- Ajout des briefs en attente à l’écran Validations en masse; validation/refus synchronise le statut du brief et de sa tâche.
+- La libération des tâches enfants respecte désormais l’état du parent et traverse les étapes déjà terminées.
+- L’autosauvegarde renvoie les exigences recalculées depuis les données relues en base; le panneau met à jour compteur et progression sans rechargement.
 
 ## Fichiers importants
 
@@ -29,24 +38,30 @@ Permettre d’importer et d’exporter en masse plusieurs mois d’un projet, av
 - `app/models/CalendrierModel.php`
 - `app/views/import-masse/index.php`
 - `app/views/calendrier/contenu.php`
+- `app/views/calendrier/content-overview.php`
+- `app/helpers/ContentCompletion.php`
+- `public/assets/content-completion.js`
+- `public/assets/content-completion.css`
+- `app/core/ValidationPolicy.php`
+- `app/core/PipelineService.php`
+- `app/views/settings/validation-policy.php`
+- `app/views/crud/validation-policy.php`
+- `app/views/validation-masse/index.php`
 
 ## État actuel
 
-Développement et vérifications ciblées terminés localement. Le classeur joint (plan 62) contient des colonnes TPACK vides, sans donnée d’un autre client; il reste importable. Les modèles excluent les colonnes TPACK quand les calendriers sélectionnés n’en contiennent pas. Les changements de cette tâche restent à committer/pousser.
+Les règles de statut et de validation des briefs sont réalisées localement. L’indicateur de complétion interactif est également présent et actualise le compteur avec la réponse d’autosauvegarde. Les changements ne sont pas encore poussés.
 
 ## Problèmes rencontrés
 
-Aucun blocage connu. Les journées religieuses et fêtes traditionnelles à date variable sont des rappels, pas des dates officielles; elles doivent être confirmées localement avant publication. Le calendrier scolaire togolais récent place la rentrée en septembre; la rentrée universitaire dépend de l’établissement.
+Aucune recette MySQL ni vérification navigateur effectuée pour ce changement.
 
 ## Prochaine étape
 
-Après validation du diff, committer/pousser les changements puis télécharger un modèle réel de plusieurs mois pour vérifier les champs et événements affichés.
+Pousser les changements sur `main`; ensuite, vérifier sur l’instance MySQL les imports par chargé de communication et manager, le réglage d’approbation et le traitement groupé des briefs.
 
 ## Tests
 
 - Syntaxe PHP 8.0 des fichiers PHP touchés : réussie.
-- `git diff --check` : réussi.
-- Aller-retour générer/lire Excel et CSV sur deux calendriers : réussi; informations mensuelles, restriction de portée, gras et tabulations préservés.
-- Vérification des suggestions : Saint-Valentin, rentrée scolaire de septembre et Aïd el-Fitr affichés dans leurs mois de rappel.
-- Classeur joint lu par le parseur courant : 14 lignes, aucune erreur.
-- Pas de recette complète d’interface ni de test MySQL effectué.
+- `git diff --check` : réussi (avertissements de conversion CRLF sans erreur de whitespace).
+- Pas de recette de workflow MySQL ni de vérification navigateur effectuée.

@@ -1133,6 +1133,16 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         ]);
     }
 
+    public function updateBriefStatusByDeliverable($deliverableId, string $status) {
+        $stmt = $this->db->prepare('UPDATE briefs SET statut = :statut WHERE livrable_item_id = :id');
+        $stmt->execute(['statut' => $status, 'id' => (int) $deliverableId]);
+        if ($stmt->rowCount() === 0) {
+            $check = $this->db->prepare('SELECT id FROM briefs WHERE livrable_item_id = :id LIMIT 1');
+            $check->execute(['id' => (int) $deliverableId]);
+            if (!$check->fetchColumn()) throw new RuntimeException('Brief introuvable pour cette validation.');
+        }
+    }
+
     public function createPublicationEntry($taskId, array $payload) {
         $task = $this->getTaskWorkspace($taskId);
         if (!$task || empty($task['campagne_id']) || empty($task['livrable_item_id'])) {
