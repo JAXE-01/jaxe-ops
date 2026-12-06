@@ -4,7 +4,7 @@ Jaxe Ops centralise le travail éditorial des agences et équipes de communicati
 
 L’application PHP MVC s’appuie sur MySQL ou MariaDB. Les fiches et briefs se gèrent depuis les livrables du calendrier projet. Le [README](README.md) décrit l’installation et les migrations.
 
-L’échange éditorial utilise un classeur Excel à deux onglets ou un CSV à une ligne par livrable. Le modèle vise notamment les textes générés par IA. Les imports ciblent les livrables prévus dans le calendrier sélectionné et nécessitent une confirmation après aperçu. Les menus Import en masse et Validations en masse ouvrent les flux de traitement groupés depuis le menu latéral. L’import garde les règles de périmètre existantes; la validation groupée reprend les contrôles et synchronisations du workflow individuel.
+L’échange éditorial utilise un classeur Excel à deux onglets ou un CSV à une ligne par livrable. Le modèle vise notamment les textes générés par IA. Les imports ciblent les livrables prévus dans le calendrier sélectionné et nécessitent une confirmation après aperçu. Les menus Import en masse et Validations en masse ouvrent les flux de traitement groupés depuis le menu latéral. Les consignes de chaque colonne du brief créatif sont intégrées au modèle Excel/CSV dans une ligne `INSTRUCTIONS` reconnue et ignorée par le parseur; les anciens fichiers restent valides. L’interface distingue les textes prêts à afficher, les recommandations internes au graphiste et la description prête à publier.
 
 La connexion persistante autorise un retour pendant 90 jours sur l’appareil. Cookie HttpOnly, jeton aléatoire avec empreinte en base, révocation à la déconnexion et contrôle du statut actif et du mot de passe lors de la restauration.
 

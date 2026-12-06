@@ -13,6 +13,7 @@ class EditorialSpreadsheet {
             $out = fopen('php://output', 'wb');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, self::headers($fields), ';', '"', '');
+            fputcsv($out, self::instructionRow($fields), ';', '"', '');
             foreach ($rows as $row) {
                 $cells = self::cells($plan, $row, $fields);
                 foreach ($cells as &$cell) {
@@ -51,6 +52,31 @@ class EditorialSpreadsheet {
         return $headers;
     }
 
+    private static function instructionRow(array $fields): array {
+        $row = ['INSTRUCTIONS', 'Ne pas modifier les identifiants.', 'Repère du calendrier : conserver le titre du livrable prévu.'];
+        foreach ($fields as $section => $keys) {
+            foreach ($keys as $key) $row[] = self::fieldInstruction($section, $key);
+        }
+        return $row;
+    }
+
+    private static function fieldInstruction(string $section, string $key): string {
+        $instructions = [
+            'titre_brief' => 'Texte principal définitif à afficher sur le visuel : court, accrocheur, clair et sans faute.',
+            'format' => 'Préciser les dimensions et l’orientation (ex. carré 1080 x 1080 px, portrait 1080 x 1350 px, story 1080 x 1920 px).',
+            'cta' => 'Appel à l’action précis à afficher sur le visuel (ex. Contactez-nous, Demandez votre devis, Inscrivez-vous maintenant).',
+            'details_message' => 'Texte secondaire définitif à afficher sur le visuel; compléter le titre et préciser l’offre ou son avantage.',
+            'informations_complementaires' => 'Autres textes utiles à afficher : prix, dates, conditions, prestations ou chiffres clés. Facultatif.',
+            'recommandation_design' => 'Consignes internes au graphiste : image, composition, ambiance, éléments à mettre en avant, ressources et références. Ne pas afficher sur le visuel. Signaler ici les informations en attente de confirmation client.',
+            'description_publication' => 'Légende complète, définitive et prête à publier avec coordonnées, liens, appel à l’action et hashtags.',
+            'hook_video' => 'Accroche courte prononcée ou affichée au début de la vidéo.',
+            'plan_script' => 'Déroulé du tournage : séquences, plans, actions et ordre de réalisation.',
+            'texte_script' => 'Texte final à prononcer, avec une formulation naturelle et un appel à l’action.',
+            'instructions_visuelles' => 'Consignes internes de réalisation : plans, cadrage, ambiance, ressources et références. Ne pas confondre avec le texte public.',
+        ];
+        return $section === 'brief' ? ($instructions[$key] ?? '') : '';
+    }
+
     private static function cells(int $plan, array $row, array $fields): array {
         $cells = [(string) $plan, (string) $row['livrable_id'], (string) $row['titre']];
         foreach ($fields as $section => $keys) {
@@ -76,7 +102,7 @@ class EditorialSpreadsheet {
         foreach (self::SHEETS as $section => $title) {
             ++$number;
             $sheetFields = [$section => $fields[$section]];
-            $table = [self::headers($sheetFields)];
+            $table = [self::headers($sheetFields), self::instructionRow($sheetFields)];
             foreach ($rows as $row) {
                 $table[] = self::cells($plan, $row, $sheetFields);
             }
@@ -141,7 +167,7 @@ class EditorialSpreadsheet {
                 fseek($stream, $start);
                 $tables = ['CSV' => []];
                 while (($line = fgetcsv($stream, 0, $separator, '"', '')) !== false) {
-                    if (count($tables['CSV']) >= 1001) {
+                    if (count($tables['CSV']) >= 1002) {
                         throw new RuntimeException('Limitez le fichier à 1 000 livrables.');
                     }
                     $tables['CSV'][] = $line;
@@ -162,6 +188,7 @@ class EditorialSpreadsheet {
             }
             $seen = [];
             foreach ($table as $lineNumber => $line) {
+                if (isset($line[0]) && strtoupper(trim((string) $line[0])) === 'INSTRUCTIONS') continue;
                 if (count(array_filter($line, static fn($v) => $v !== '' && $v !== null)) === 0) {
                     continue;
                 }
@@ -236,7 +263,7 @@ class EditorialSpreadsheet {
                 $xml = self::xml($zip, $target[0] === '/' ? substr($target, 1) : 'xl/' . $target);
                 $tables[$name] = [];
                 foreach ($xml->children(self::NS)->sheetData->row as $row) {
-                    if (count($tables[$name]) >= 1001) {
+                    if (count($tables[$name]) >= 1002) {
                         throw new RuntimeException('Limitez chaque onglet à 1 000 livrables.');
                     }
                     $line = [];

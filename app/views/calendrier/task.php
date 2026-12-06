@@ -674,37 +674,49 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                 </div>
             </div>
             <div class="info-banner"><?= htmlspecialchars(task_completion_note($taskType, $task)) ?></div>
+            <?php if ($taskType === 'Brief'): ?><div class="info-banner"><strong>À retenir :</strong> les textes du brief sont définitifs et destinés au public. Seules les recommandations design sont des consignes internes. Signalez dans ce champ toute information à confirmer avec le client.</div><?php endif; ?>
             <form data-brief-editor="true" method="post" class="form-grid task-brief-grid" enctype="multipart/form-data" data-autosave-form="true" data-autosave-endpoint="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) ($task['id'] ?? 0))) ?>">
                 <div class="autosave-status" data-autosave-status>Modifications locales</div>
                 <label class="field">
                     <span>Titre</span>
                     <input type="text" name="titre_brief" value="<?= htmlspecialchars((string) ($brief['titre_brief'] ?? '')) ?>">
+                    <?php if ($taskType === 'Brief'): ?><small class="field-help">Texte principal définitif à afficher sur le visuel : court, accrocheur, pertinent, clair et sans faute.</small><?php endif; ?>
                 </label>
                 <label class="field">
-                    <span>Format</span>
+                    <span><?= $taskType === 'Brief' ? 'Type de visuel' : 'Type de livrable' ?></span>
                     <input type="text" name="sous_type" value="<?= htmlspecialchars((string) ($_POST['sous_type'] ?? $deliverable['sous_type'] ?? '')) ?>">
+                    <?php if ($taskType === 'Brief'): ?><small class="field-help">Ex. visuel statique ou carrousel. Les dimensions se précisent dans « Format du visuel ».</small><?php endif; ?>
                 </label>
 
                 <?php if ($taskType === 'Brief'): ?>
-                   
+                    <label class="field">
+                        <span>Format du visuel</span>
+                        <input type="text" name="format" value="<?= htmlspecialchars((string) ($brief['format'] ?? '')) ?>" placeholder="Carré 1080 × 1080 px">
+                        <small class="field-help">Indiquez les dimensions et l’orientation, par exemple carré 1080 × 1080 px, portrait 1080 × 1350 px ou story 1080 × 1920 px.</small>
+                    </label>
                     <label class="field">
                         <span>CTA</span>
                         <input type="text" name="cta" value="<?= htmlspecialchars((string) ($brief['cta'] ?? '')) ?>">
+                        <small class="field-help">Appel à l’action précis à afficher sur le visuel : « Contactez-nous », « Demandez votre devis », etc.</small>
                     </label>
                      <label class="field">
-                        <span>Details du message</span>
+                        <span>Détails du message</span>
                         <textarea name="details_message"><?= htmlspecialchars((string) ($brief['details_message'] ?? '')) ?></textarea>
+                        <small class="field-help">Texte secondaire définitif à afficher sur le visuel. Il complète le titre et précise l’offre ou son avantage.</small>
                     </label>
                     <label class="field">
-                        <span>Recommandations design</span>
+                        <span>Recommandations design (consignes internes)</span>
                         <textarea name="recommandation_design"><?= htmlspecialchars((string) ($brief['recommandation_design'] ?? '')) ?></textarea>
+                        <small class="field-help">Décrivez l’image, la composition, l’ambiance, les éléments à mettre en avant, les ressources et références. Ces consignes ne figurent pas sur le visuel. Signalez ici les informations à confirmer.</small>
                     </label>
                     <label class="field">
-                        <span>Infos complementaires</span>
+                        <span>Informations complémentaires</span>
                         <textarea name="informations_complementaires"><?= htmlspecialchars((string) ($brief['informations_complementaires'] ?? '')) ?></textarea>
+                        <small class="field-help">Prix, dates, conditions, caractéristiques, prestations ou chiffres clés à afficher. Facultatif.</small>
                     </label>
                     <div class="field caption-editor brief-caption-editor largejeff">
                         <label for="brief-description-publication">Descriptif publication</label>
+                        <small class="field-help">Texte complet, définitif et prêt à publier, avec coordonnées, liens, appel à l’action et hashtags.</small>
                         <div class="text-toolbar" role="toolbar" aria-label="Mise en forme du descriptif"><button type="button" data-text-style="bold" title="Gras"><b>B</b></button><button type="button" data-text-style="italic" title="Italique"><i>I</i></button><button type="button" data-text-style="boldItalic" title="Gras italique"><b><i>BI</i></b></button><button type="button" data-text-style="mono" title="Monospace">M</button><span data-char-count>0 caractères</span></div>
                         <textarea id="brief-description-publication" name="description_publication" rows="7" placeholder="Rédigez la légende, les mentions et les hashtags…"><?= htmlspecialchars((string) ($brief['description_publication'] ?? '')) ?></textarea>
                         <small>Sélectionnez le texte à mettre en gras. Le gras est enregistré sous la forme **texte**.</small>
@@ -733,6 +745,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     <label class="field">
                         <span>Nombre de pages</span>
                         <input type="number" min="1" name="nombre_pages_carrousel" value="<?= htmlspecialchars((string) ($brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? 1)) ?>">
+                        <small class="field-help">Pour un carrousel, indiquez le nombre de pages et renseignez le texte final de chaque slide ci-dessous.</small>
                     </label>
                     <?php $pageCount = max(1, (int) ($brief['nombre_pages_carrousel'] ?? $deliverable['nombre_pages'] ?? 1)); ?>
                     <?php for ($pageIndex = 0; $pageIndex < $pageCount; $pageIndex++): ?>
@@ -749,18 +762,22 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     <label class="field">
                         <span>Hook video</span>
                         <input type="text" name="hook_video" value="<?= htmlspecialchars((string) ($brief['hook_video'] ?? '')) ?>">
+                        <small class="field-help">Accroche courte prononcée ou affichée au début de la vidéo.</small>
                     </label>
                     <label class="field">
                         <span>Plan de tournage</span>
                         <textarea name="plan_script"><?= htmlspecialchars((string) ($brief['plan_script'] ?? '')) ?></textarea>
+                        <small class="field-help">Déroulé du tournage : séquences, plans, actions et ordre de réalisation.</small>
                     </label>
                     <label class="field">
                         <span>Script</span>
                         <textarea name="texte_script"><?= htmlspecialchars((string) ($brief['texte_script'] ?? '')) ?></textarea>
+                        <small class="field-help">Texte final à prononcer, formulé naturellement et prêt à enregistrer.</small>
                     </label>
                     <label class="field">
-                        <span>Instructions visuelles</span>
+                        <span>Instructions visuelles (consignes internes)</span>
                         <textarea name="instructions_visuelles"><?= htmlspecialchars((string) ($brief['instructions_visuelles'] ?? '')) ?></textarea>
+                        <small class="field-help">Précisez les plans, le cadrage, l’ambiance et les ressources. Ces instructions ne sont pas le texte public de la vidéo.</small>
                     </label>
                     <label class="field">
                         <span>Format de tournage</span>

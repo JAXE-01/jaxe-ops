@@ -1,40 +1,43 @@
 # Tâche actuelle
 
-Créer les espaces d’import éditorial et de validation groupée accessibles depuis le menu latéral.
+Clarifier les briefs créatifs et intégrer les règles de rédaction dans les modèles d’import.
 
 ## Objectif
 
-Permettre de télécharger le modèle ou l’export d’un calendrier, importer un classeur Excel ou CSV avec aperçu/confirmation, et traiter plusieurs validations internes ou client en une opération.
+Permettre à l’équipe et aux IA qui reçoivent le modèle Excel/CSV de distinguer les textes destinés au visuel, les consignes internes au graphiste et la légende prête à publier, sans inclure de champs TPACK vides sans rapport avec le calendrier.
 
 ## Travail réalisé
 
-- Ajout des routes `/import-masse` et `/validation-masse` vers le contrôleur Calendrier.
-- Ajout des deux pages au menu latéral et au groupe Contenus & livrables.
-- Page Import : choix projet/mois, téléchargements Excel et CSV (modèle et export), envoi Excel/CSV, aperçu des valeurs avant/après et confirmation; réutilise les validations d’accès et le flux d’import éditorial existant.
-- Page Validations : liste des validations en attente, sélection groupée, décision et commentaire commun; recontrôle des droits, de l’état et des prérequis client, met à jour les tâches et synchronise le pipeline.
-- Les formulaires POST héritent de la protection CSRF du contrôleur.
+- Clarification des libellés du formulaire : type de visuel séparé du format dimensionnel.
+- Ajout d’aides contextuelles sur les champs de brief et de script, avec exemples et distinction public/interne.
+- Ajout du champ dimensions du visuel au modèle d’échange existant via `brief.format`.
+- Ajout d’une ligne `INSTRUCTIONS` aux deux onglets Excel et au CSV, avec recommandations propres à chaque colonne.
+- Mise à jour du parseur pour ignorer cette ligne et préserver les anciens fichiers sans consigne.
+- Champs TPACK gardés dans les imports acceptés, mais retirés des modèles générés lorsque le calendrier ne contient aucune donnée TPACK.
+- Hausse de la limite de lecture d’une ligne pour tenir compte de l’en-tête et des instructions avec un maximum de 1 000 livrables.
 
 ## Fichiers importants
 
-- `app/core/Router.php`
+- `app/views/calendrier/task.php`
+- `app/helpers/EditorialSpreadsheet.php`
 - `app/controllers/CalendrierController.php`
-- `app/views/layouts/main.php`
-- `app/views/import-masse/index.php`
-- `app/views/validation-masse/index.php`
 
 ## État actuel
 
-Implémentation terminée et prête sur `main`. Vérification de syntaxe PHP 8.0 et `git diff --check` réussis. Pas de recette navigateur ni d’essai d’écriture MySQL effectué.
+Audit et corrections terminés. Le classeur joint (plan 62) contient des colonnes TPACK vides, sans donnée d’un autre client; il reste importable. Le modèle généré masquera ces colonnes pour un calendrier sans données TPACK. Modifications prêtes à pousser sur `main`.
 
 ## Problèmes rencontrés
 
-Aucun blocage détecté. Les comptes opérationnels restent limités aux tâches de leur périmètre via les méthodes de workspace existantes.
+Aucun blocage connu.
 
 ## Prochaine étape
 
-Déployer puis réaliser une recette utilisateur de l’import et des validations en masse.
+Déployer et télécharger un nouveau modèle pour confirmer les colonnes visibles pour le calendrier concerné.
 
 ## Tests
 
-- `C:/xampp/php/php.exe -l` sur Router, CalendrierController et les deux vues : réussi.
+- Syntaxe PHP 8.0 pour EditorialSpreadsheet, CalendrierController et la vue task : réussie.
 - `git diff --check` : réussi.
+- Aller-retour générer/lire Excel et CSV : réussi; les instructions sont ignorées par le parseur et le gras/tabulations sont préservés.
+- Classeur joint lu par le parseur courant : 14 lignes, aucune erreur.
+- Pas de recette d’interface ni de test MySQL effectué.

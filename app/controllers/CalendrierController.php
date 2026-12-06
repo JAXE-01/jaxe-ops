@@ -1031,7 +1031,7 @@ class CalendrierController extends Controller {
             'contenu' => ['sujet', 'message', 'objectif_publication', 'cible_libre', 'tpack_target',
                 'tpack_objective', 'tpack_problem', 'tpack_product', 'tpack_format', 'tpack_cta', 'tpack_platform', 'tpack_hook'],
             'brief' => ['titre_brief', 'details_message', 'informations_complementaires', 'cta',
-                'recommandation_design', 'description_publication', 'hook_video', 'plan_script', 'texte_script', 'instructions_visuelles'],
+                'recommandation_design', 'description_publication', 'format', 'hook_video', 'plan_script', 'texte_script', 'instructions_visuelles'],
         ];
     }
 
@@ -1047,6 +1047,7 @@ class CalendrierController extends Controller {
             $stmt = $db->prepare('SELECT id FROM livrable_items WHERE plan_mensuel_id = ? ORDER BY id');
             $stmt->execute([$planId]);
             $rows = [];
+            $hasTpackData = false;
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
                 $item = $this->calendrierModel->getContentWorkspace($id, $user);
                 if (!$item) {
@@ -1056,6 +1057,12 @@ class CalendrierController extends Controller {
                 $task = $item['taskMap'][$taskType] ?? null;
                 if (!$task || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) {
                     continue;
+                }
+                foreach ($fields['contenu'] as $key) {
+                    if (strpos($key, 'tpack_') === 0
+                        && trim((string) ($item['contenu_' . $key] ?? $item[$key] ?? '')) !== '') {
+                        $hasTpackData = true;
+                    }
                 }
                 $row = ['livrable_id' => (int) $id, 'titre' => $item['titre']];
                 foreach ($fields as $section => $keys) {
@@ -1072,7 +1079,13 @@ class CalendrierController extends Controller {
             if (!in_array($format, ['xlsx', 'csv'], true)) {
                 throw new RuntimeException('Format de téléchargement inconnu.');
             }
-            EditorialSpreadsheet::download($format, $planId, $rows, $fields, $mode);
+            $downloadFields = $fields;
+            if (!$hasTpackData) {
+                $downloadFields['contenu'] = array_values(array_filter($downloadFields['contenu'], static function ($key) {
+                    return strpos($key, 'tpack_') !== 0;
+                }));
+            }
+            EditorialSpreadsheet::download($format, $planId, $rows, $downloadFields, $mode);
             exit;
         }
 
