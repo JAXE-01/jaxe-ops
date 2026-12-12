@@ -28,7 +28,7 @@ Clarifier la programmation et les résultats de diffusion, rendre visibles les c
 
 ## État actuel
 
-Les changements sont réalisés sur la branche `codex/strax-v3.0-refonte-ux`, pas encore commités ni poussés. Les syntaxes PHP des vues concernées passent et `git diff --check` ne rapporte aucune erreur; les avertissements restants concernent la conversion CRLF de fichiers existants. Aucun appel aux réseaux sociaux, changement de publication, modification de collecte ni migration n’a été effectué. La revue visuelle navigateur et par profil reste nécessaire.
+Les changements sont poussés sur `origin/codex/strax-v3.0-refonte-ux` dans le commit `9eacea2`. Les syntaxes PHP des vues concernées passent et `git diff --check` ne rapporte aucune erreur; les avertissements restants concernent la conversion CRLF de fichiers existants. Aucun appel aux réseaux sociaux, changement de publication, modification de collecte ni migration n’a été effectué. La revue visuelle navigateur et par profil reste nécessaire.
 
 ## Problèmes rencontrés
 
@@ -38,7 +38,7 @@ Les changements sont réalisés sur la branche `codex/strax-v3.0-refonte-ux`, pa
 
 ## Prochaine étape
 
-Committer et pousser les lots 5 et 6 sur la branche dédiée, puis faire une recette navigateur du calendrier global, du studio et des rapports avec un jeu de données de test.
+Faire une recette navigateur du calendrier global, du studio et des rapports avec un jeu de données de test; compléter ensuite la recette par profil.
 
 ## Vérifications
 
