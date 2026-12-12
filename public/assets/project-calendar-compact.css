@@ -956,6 +956,29 @@ html {
   content: "↔";
   font-size: 16px;
 }
+
+@media (max-width: 760px) {
+  .task-validation-notification .panel-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .task-validation-notification .panel-head > div {
+    min-width: 0;
+  }
+
+  .task-validation-notification-form,
+  .task-validation-notification-form .button {
+    width: 100%;
+  }
+
+  .task-validation-notification-form .button {
+    min-height: 44px;
+    white-space: normal;
+    line-height: 1.3;
+  }
+}
+
 .task-guided-panel {
   display: grid;
   grid-template-columns: auto minmax(180px, 320px) minmax(0, 1fr) auto;

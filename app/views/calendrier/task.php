@@ -419,13 +419,13 @@ function task_completion_note($taskType, $task) {
 </section>
 
 <?php if (in_array($taskType, ['Production', 'Montage', 'Validation interne'], true)): ?>
-    <section class="panel inset-panel">
+    <section class="panel inset-panel task-validation-notification">
         <div class="panel-head">
             <div>
                 <h3><?= $taskType === 'Validation interne' ? 'Transmettre en validation client' : 'Transmettre en validation interne' ?></h3>
                 <p class="panel-subtitle">Tous les contenus terminés de cette étape, encore en attente de validation, pour ce projet et ce mois. Un e-mail récapitulatif par responsable de validation, dans votre périmètre.</p>
             </div>
-            <form method="post" action="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) $task['id'])) ?>">
+            <form method="post" action="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) $task['id'])) ?>" class="task-validation-notification-form">
                 <button class="button" type="submit" name="manager_action" value="send_validation_requests">Envoyer en validation</button>
             </form>
         </div>

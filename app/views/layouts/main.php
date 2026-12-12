@@ -244,12 +244,6 @@ if ($currentUser) {
         'active' => is_nav_active($currentPath, $profileMatch),
         'icon' => $profileIcon,
     ];
-    $mobileUtilityItems[] = [
-        'label' => 'Sortie',
-        'href' => route_url('/logout'),
-        'active' => false,
-        'icon' => $logoutIcon,
-    ];
 }
 
 $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityItems);
@@ -402,6 +396,12 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
                             <span><?= htmlspecialchars($item['label']) ?></span>
                         </a>
                     <?php endforeach; ?>
+                    <form method="post" action="<?= htmlspecialchars(route_url('/logout')) ?>" class="mobile-more-form">
+                        <button type="submit" class="mobile-more-link mobile-more-logout">
+                            <span class="mobile-nav-icon"><?= $logoutIcon ?></span>
+                            <span>Sortie</span>
+                        </button>
+                    </form>
                 </div>
             </div>
         <?php endif; ?>

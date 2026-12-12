@@ -1,78 +1,60 @@
 # Tâche actuelle
 
-Réduire la rétention des fichiers éditoriaux et revoir le workflow des carrousels comme un ensemble de sous-visuels.
+Corrections UX 1 et 2 issues de la revue lot 0, sur `codex/strax-v3.0-refonte-ux`.
 
 ## Objectif
 
-Supprimer les fichiers source PSD/PSB après 30 jours, réduire les images des contenus publiés en vignettes après 60 jours, et donner à chaque page de carrousel son propre brief et son export associé.
+Corriger la déconnexion mobile GET refusée par le serveur et le bouton d’envoi en validation interne comprimé sur téléphone; conserver l’audit lot 0 et pousser les changements sur une branche dédiée.
 
 ## Travail réalisé
 
-- Clarification des libellés du formulaire : type de visuel séparé du format dimensionnel.
-- Ajout d’aides contextuelles sur les champs de brief et de script, avec exemples et distinction public/interne.
-- Ajout du champ dimensions du visuel au modèle d’échange existant via `brief.format`.
-- Ajout d’une ligne `INSTRUCTIONS` aux deux onglets Excel et au CSV, avec recommandations propres à chaque colonne.
-- Mise à jour du parseur pour ignorer cette ligne et préserver les anciens fichiers sans consigne.
-- Champs TPACK gardés dans les imports acceptés, mais retirés des modèles générés lorsque le calendrier ne contient aucune donnée TPACK.
-- Hausse de la limite de lecture d’une ligne pour tenir compte de l’en-tête et des instructions avec un maximum de 1 000 livrables.
-- Ajout d’une section « Informations générales du mois » dans les deux onglets du modèle, enregistrée une fois par calendrier mensuel.
-- Ajout de la sélection de plusieurs mois dans Import en masse, avec contexte client/projet/campagne/canal sur chaque ligne et restriction d’import aux calendriers sélectionnés.
-- Ajout de suggestions d’événements togolais dans les modèles selon le mois et l’année, y compris Saint-Valentin, fêtes nationales, journées internationales, fêtes chrétiennes mobiles et rappels de fêtes musulmanes/traditionnelles à confirmer.
-- Préremplissage des temps forts sur la fiche de contenu lorsqu’ils sont encore vides.
-- Rendu du compteur de complétion cliquable avec panneau listant les éléments manquants et ceux déjà renseignés.
-- Clic sur un élément manquant : ouverture de la section « Mois » ou « Contenu », puis focus sur le champ associé; pour la cible, le champ libre sert de solution de repli si le persona n’est pas disponible.
-- Correction du calcul : le sujet du livrable ne remplace plus un sujet éditorial; une campagne liée ne remplace plus l’objectif du mois.
-- Mise en forme du panneau pour mobile et cache-busting des ressources JS/CSS actualisées.
-- Ajout d’une règle de validation de brief/script, au niveau entreprise et projet; les anciens contenus conservent une validation requise par défaut.
-- À l’import, le manager valide le brief et termine la tâche; le chargé de communication laisse le brief en attente si la règle l’exige, ou le termine automatiquement si aucune approbation n’est requise.
-- Ajout des briefs en attente à l’écran Validations en masse; validation/refus synchronise le statut du brief et de sa tâche.
-- La libération des tâches enfants respecte désormais l’état du parent et traverse les étapes déjà terminées.
-- L’autosauvegarde renvoie les exigences recalculées depuis les données relues en base; le panneau met à jour compteur et progression sans rechargement.
-- Ajout du service de rétention `EditorialAssetRetentionService` et de sa commande CLI; le mode par défaut est aperçu. `--apply` purge les PSD/PSB de plus de 30 jours et remplace les images publiées de plus de 60 jours par une vignette 480 px, conservant les liens des publications. Les images de contenus non publiés restent intactes.
-- Mise à jour des références de fichiers en base pendant la rétention; les chemins hors du dossier éditorial calendrier ne sont pas traités.
-- Refonte des pages de carrousel en sous-visuels avec format, titre, détails, CTA, informations complémentaires et recommandations design par page; la légende reste commune.
-- Ajout de l’onglet Excel Pages carrousel et de l’échange CSV des pages en JSON; les classeurs Excel historiques à deux onglets et les anciens champs `message` de page restent lisibles.
-- Ajout d’exports de production associés à un numéro de page; les contrôles de production et validation vérifient une image par page.
+- Lu les règles du dépôt, le contexte, l’état courant, les fichiers de routes, vues, contrôleurs, permissions, rôles, services et scripts de régression pertinents.
+- Cartographié les principaux parcours, les rôles et périmètres, les écarts P0/P1/P2 et les vérifications à compléter dans une instance authentifiée.
+- Ajouté `docs/ui-ux/audit-lot-0.md` comme livrable de continuité, avec résultats code et navigateur.
+- Vérifié en lecture seule l’accueil, le calendrier projet, la fiche, l’import, les validations, la publication et une tâche sur production, avec le profil Agency Owner en desktop et à 390 × 844 px.
+- Confirmé le GET non autorisé sur la déconnexion mobile, un défaut de largeur sur l’action de tâche mobile et un échec Instagram réel dans la file.
+- Constaté un écart de libellé entre la copie locale du studio et l’instance déployée; restauré la session du navigateur sans changement de données.
+- Confirmé que les recommandations permanentes du document joint ne sont pas encore fusionnées dans `AGENTS.md`; elles devront être adaptées à Jaxe Ops lors du lot fondations.
+- Créé la branche `codex/strax-v3.0-refonte-ux` à partir de `main`.
+- Remplacé l’action Sortie du menu mobile par un formulaire POST, protégé automatiquement par le jeton CSRF du layout.
+- Ajouté une disposition mobile verticale au bloc de transmission en validation; le formulaire et le bouton s’étendent à 100 % et la cible tactile mesure au moins 44 px.
 
 ## Fichiers importants
 
-- `app/views/calendrier/task.php`
-- `app/helpers/EditorialSpreadsheet.php`
-- `app/controllers/CalendrierController.php`
-- `app/helpers/TogoleseEditorialCalendar.php`
-- `app/models/CalendrierModel.php`
-- `app/views/import-masse/index.php`
+- `docs/ui-ux/audit-lot-0.md`
+- `app/views/layouts/main.php`
 - `app/views/calendrier/contenu.php`
-- `app/views/calendrier/content-overview.php`
-- `app/helpers/ContentCompletion.php`
-- `public/assets/content-completion.js`
-- `public/assets/content-completion.css`
-- `app/core/ValidationPolicy.php`
-- `app/core/PipelineService.php`
-- `app/views/settings/validation-policy.php`
-- `app/views/crud/validation-policy.php`
+- `app/views/calendrier/task.php`
+- `app/views/import-masse/index.php`
 - `app/views/validation-masse/index.php`
-- `app/services/EditorialAssetRetentionService.php`
-- `scripts/maintain_editorial_assets.php`
-- `app/helpers/EditorialSpreadsheet.php`
-- `README.md` (commande cron)
+- `app/views/social-publishing/index.php`
+- `app/models/PermissionModel.php`
+- `app/helpers/UserScope.php`
+- `app/core/AgencyAccessPolicy.php`
+- `public/assets/project-calendar-compact.css`
+- `public/assets/style.css`
 
 ## État actuel
 
-Les précédentes règles de validation des briefs et l’indicateur de complétion sont poussés sur `main`. Le nouveau travail de rétention et de carrousel est local et non commité. Le script de rétention est en aperçu par défaut; la planification cron doit être configurée sur l’hébergement avant l’application automatique. PHP GD est requis pour les vignettes. Les PSD/PSB expirent également pour les contenus non publiés; leurs images restent conservées avant publication.
+Les deux défauts UX confirmés sont corrigés localement sur la branche dédiée. Le reste de l’audit est conservé comme référence. Les profils spécialisés restent non vérifiés en navigateur faute de comptes; l’échec Instagram et la divergence de version du studio sont hors de ces deux corrections.
 
 ## Problèmes rencontrés
 
-Syntaxe PHP vérifiée; aucune recette MySQL, import réel, génération réelle de classeur ni vérification navigateur effectuée. Le cron d’hébergement n’est pas configuré depuis le dépôt.
+- Pas de comptes de recette pour CC, CM, Designer/Vidéaste, Clientèle ou client externe.
+- Les corrections n’ont pas encore été contrôlées dans un navigateur local/recette après modification.
+- Le studio en production diffère au moins sur un libellé de la copie locale; synchronisation à vérifier avant modification de ce module.
+- L’échec Instagram constaté reste à traiter dans un chantier publication séparé.
 
 ## Prochaine étape
 
-Exécuter d’abord la commande de rétention sans `--apply` sur l’hébergement et examiner son rapport; ensuite programmer la commande quotidienne avec `--apply`. Vérifier sur une copie MySQL les imports Excel/CSV de carrousel, les pages et la production associée.
+Vérifier la syntaxe PHP et le diff, puis pousser le commit sur `codex/strax-v3.0-refonte-ux`. Faire ensuite une recette navigateur mobile des deux corrections lorsqu’une instance liée à cette branche est disponible; traiter séparément la publication Instagram.
 
 ## Tests
 
-- Syntaxe PHP 8.0 des fichiers PHP touchés : réussie.
-- `git diff --check` : réussi (avertissements de conversion CRLF sans erreur de whitespace).
-- Syntaxe PHP 8.0 des fichiers modifiés : réussie.
-- `git diff --check` : réussi (avertissements CRLF uniquement).
-- Pas de recette MySQL, de test complet d’import ni de vérification navigateur effectuée.
+- Navigation visuelle en production : Accueil, projet, fiche contenu, import, validation groupée, publication et tâche; Agency Owner uniquement.
+- Viewport mobile 390 × 844 : fiche sans débordement horizontal mesuré; tâche avec largeur de document de 400 px et viewport de 390 px.
+- GET mobile `/logout` : réponse « Méthode non autorisée » confirmée.
+- Une cible Instagram de la file en échec réel : erreur de type média `9004/2207052`; aucune relance effectuée.
+- `C:/xampp/php/php.exe -l app/views/layouts/main.php` : réussi.
+- `C:/xampp/php/php.exe -l app/views/calendrier/task.php` : réussi.
+- `git diff --check` : réussi; seuls avertissements CRLF attendus sur les fichiers de contexte.
