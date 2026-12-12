@@ -28,7 +28,7 @@ Harmoniser l’inscription, la première configuration agence/client et les page
 
 ## État actuel
 
-Changements locaux non commités sur `codex/strax-v3.0-refonte-ux`. Les syntaxes PHP des fichiers modifiés et `git diff --check` passent. Aucun compte ou espace n’a été créé; aucun secret d’API ni aucune donnée métier n’a été modifié. Une recette visuelle responsive et par profils reste à faire.
+Changements poussés sur `origin/codex/strax-v3.0-refonte-ux` dans le commit `9d10dde`. Les syntaxes PHP des fichiers modifiés et `git diff --check` passent. Aucun compte ou espace n’a été créé; aucun secret d’API ni aucune donnée métier n’a été modifié. Une recette visuelle responsive et par profils reste à faire.
 
 ## Problèmes rencontrés
 
@@ -38,7 +38,7 @@ Changements locaux non commités sur `codex/strax-v3.0-refonte-ux`. Les syntaxes
 
 ## Prochaine étape
 
-Committer et pousser le lot 7 sur la branche UX dédiée. Puis effectuer une recette navigateur à 360/390 px et desktop avec des comptes test des principaux profils avant de conclure le chantier.
+Effectuer une recette navigateur à 360/390 px et desktop avec des comptes test des principaux profils avant de conclure le chantier.
 
 ## Vérifications
 
