@@ -120,6 +120,7 @@ class CalendrierController extends Controller {
             else {
                 $db = Database::getConnection(); $db->beginTransaction();
                 try {
+                    $processedItems = [];
                     foreach ($ids as $id) {
                         $task = $this->calendrierModel->getTaskWorkspace($id, $user);
                         if (!$task || !isset($pending[$id]) || (int) ($task['plan_mensuel_id'] ?? 0) !== (int) ($calendar['plans'][0]['id'] ?? 0)) throw new RuntimeException('Une tâche sélectionnée est inaccessible ou n’est plus en attente. Rechargez la page.');
@@ -140,6 +141,7 @@ class CalendrierController extends Controller {
                             'validation_commentaire' => $comment, 'publication_reseaux' => (string) ($task['publication_reseaux'] ?? '[]'),
                         ]);
                         $this->calendrierModel->recordInternalValidationDecision($id, $decision, $comment);
+                        $processedItems[] = trim((string) ($pending[$id]['livrable_titre'] ?? $pending[$id]['titre'] ?? 'Livrable') . ' · ' . (string) ($pending[$id]['type_tache'] ?? 'Validation'));
                         if ($decision === 'Non valide' && !empty($task['livrable_item_id'])) $this->calendrierModel->markCreativeTaskAsInvalidForDeliverable((int) $task['livrable_item_id']);
                         if (!empty($task['livrable_item_id'])) {
                             $this->calendrierModel->syncDeliverableStatus((int) $task['livrable_item_id']);
@@ -150,7 +152,10 @@ class CalendrierController extends Controller {
                             else PipelineService::unlockChildren($id);
                         }
                     }
-                    $db->commit(); $this->flash('success', count($ids) . ' validation(s) mise(s) à jour.');
+                    $db->commit();
+                    $decisionLabel = $decision === 'Valide' ? 'validé(s)' : 'renvoyé(s) en correction';
+                    $resultMessage = count($processedItems) . ' élément(s) ' . $decisionLabel . ' : ' . implode(' ; ', $processedItems);
+                    $this->flash('success', $resultMessage);
                     $this->redirect('/validation-masse?project_id=' . $projectId . '&month=' . urlencode($month));
                 } catch (Throwable $exception) {
                     if ($db->inTransaction()) $db->rollBack();

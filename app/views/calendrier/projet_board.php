@@ -314,6 +314,13 @@ if ($deliverableType === 'Video') {
                                 foreach ($deliverable['tasks'] as $task) {
                                     $taskMap[$task['type_tache']] = $task;
                                 }
+                                $nextWorkflowTask = null;
+                                foreach ($deliverable['tasks'] as $workflowTask) {
+                                    if ((string) ($workflowTask['statut'] ?? '') !== 'Terminee') {
+                                        $nextWorkflowTask = $workflowTask;
+                                        break;
+                                    }
+                                }
                                 ?>
                                 <tr id="deliverable-<?= htmlspecialchars((string) ($deliverable['id'] ?? 0)) ?>" class="<?= $focusedDeliverableId === (int) ($deliverable['id'] ?? 0) ? 'focus-deliverable-row' : '' ?>">
                                     <td data-label="Contenu">
@@ -368,6 +375,15 @@ if ($deliverableType === 'Video') {
                                                 <?= !empty($progress['current_stage']) ? 'En cours: ' . htmlspecialchars($progress['current_stage']) : 'Workflow termine ou en attente' ?>
                                                 <?= !empty($progress['blocked']) ? ' · ' . htmlspecialchars((string) $progress['blocked']) . ' bloquee(s)' : '' ?>
                                             </div>
+                                            <?php if ($nextWorkflowTask): ?>
+                                                <a class="deliverable-next-action" href="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) $nextWorkflowTask['id'])) ?>">
+                                                    <?= (string) ($nextWorkflowTask['statut'] ?? '') === 'Bloquee' ? 'Bloqué · ' : 'Prochaine action · ' ?><?= htmlspecialchars((string) ($nextWorkflowTask['type_tache'] ?? 'Ouvrir l’étape')) ?> →
+                                                </a>
+                                                <?php $nextTaskDeadline = (string) ($nextWorkflowTask['date_echeance'] ?? $nextWorkflowTask['deadline'] ?? ''); ?>
+                                                <div class="mini-text">Responsable : <?= htmlspecialchars((string) ($nextWorkflowTask['auteur_nom'] ?? 'Non assigné')) ?><?= $nextTaskDeadline !== '' ? ' · Échéance : ' . htmlspecialchars($nextTaskDeadline) : '' ?></div>
+                                            <?php else: ?>
+                                                <span class="deliverable-next-action is-complete">Workflow terminé</span>
+                                            <?php endif; ?>
                                             <div class="mini-text <?= $missingAssets['complete'] ? 'asset-complete' : 'asset-missing' ?>" title="<?= htmlspecialchars(!empty($missingAssets['items']) ? implode(', ', $missingAssets['items']) : 'Pack complet') ?>">
                                                 <?= $missingAssets['complete'] ? 'Pack complet' : htmlspecialchars((string) $missingAssets['count']) . ' fichier(s) manquant(s)' ?>
                                             </div>

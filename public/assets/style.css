@@ -841,6 +841,43 @@ select.has-error {
     font-weight: 700;
 }
 
+.deliverable-next-action {
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
+    padding: 5px 8px;
+    border: 1px solid #c9dff0;
+    border-radius: 8px;
+    background: #f0f7fc;
+    color: #216293;
+    font-size: .78rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-decoration: none;
+}
+
+.deliverable-next-action:hover,
+.deliverable-next-action:focus-visible { background: #e5f2fc; text-decoration: underline; }
+.deliverable-next-action.is-complete { border-color: #d0e7dc; background: #f0f8f3; color: #28664f; }
+
+.bulk-selection-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0 10px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#f7f9fb; }
+.bulk-selection-toolbar label { display:flex; align-items:center; gap:8px; margin:0; font-weight:700; }
+.bulk-selection-toolbar [data-selection-count] { margin-right:auto; color:var(--ink-soft); font-size:.9rem; }
+.bulk-selection-toolbar button:disabled,.bulk-decision-fields button:disabled { opacity:.55; cursor:not-allowed; }
+.bulk-decision-fields { display:grid; grid-template-columns:minmax(200px,.7fr) minmax(260px,1.3fr); gap:14px; margin-top:16px; }
+.bulk-decision-fields label { display:grid; gap:6px; }
+.bulk-decision-fields small { color:var(--ink-soft); font-size:.8rem; }
+.bulk-validation-review { margin:16px 0; padding:14px 16px; border:1px solid #cddfec; border-left:4px solid #4381b1; border-radius:10px; background:#f2f8fc; }
+.bulk-validation-review p { margin:7px 0; }
+.bulk-validation-review ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 18px; margin:8px 0 0; padding-left:20px; }
+
+@media(max-width:760px) {
+    .bulk-selection-toolbar { align-items:flex-start; }
+    .bulk-selection-toolbar [data-selection-count] { flex-basis:calc(100% - 160px); margin:auto 0; }
+    .bulk-decision-fields,.bulk-validation-review ul { grid-template-columns:1fr; }
+    [data-bulk-validation-form] > [data-bulk-submit] { width:100%; min-height:44px; }
+}
+
 .deliverable-progress-head {
     display: flex;
     align-items: baseline;

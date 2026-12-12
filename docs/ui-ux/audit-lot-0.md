@@ -132,3 +132,11 @@ Le texte observé en production (« Composer pour plusieurs réseaux ») diffèr
 ## Proposition de suite
 
 Avant le lot 1, compléter la recette avec des comptes de chaque famille de profil et une base de test pour les décisions groupées. Corriger d’abord les défauts confirmés de déconnexion mobile et de disposition de l’action de tâche, puis diagnostiquer l’échec Instagram dans un chantier publication séparé. Comparer le code déployé au dépôt local. Préparer ensuite le premier lot UX centré sur **Mon travail + navigation mobile + accès direct au brief depuis la fiche**, avec conservation des routes, capacités et transitions métier.
+
+## Lots UX 3 et 4 — changements intégrés
+
+Sur `codex/strax-v3.0-refonte-ux`, le tableau projet affiche désormais un lien vers la première tâche du workflow qui n’est pas terminée, avec responsable et échéance. Il complète les accès existants à la fiche contenu et aux tâches. Le panneau d’étapes manquantes de la fiche reste le point d’accès direct à la section et au champ concernés.
+
+L’écran de validations groupées permet de sélectionner ou désélectionner l’ensemble, affiche le nombre sélectionné et récapitule chaque élément et la décision avant l’envoi. Après une opération réussie, le message de résultat énumère les éléments traités et leur décision. Le serveur garde le traitement atomique et revalide l’accès, le périmètre et l’éligibilité de chaque tâche; une erreur annule le groupe entier.
+
+Vérifications locales : syntaxe PHP du contrôleur et des vues concernés, plus `git diff --check`, réussis. Le rendu responsive et les parcours par profil restent à vérifier en recette; aucune décision réelle n’a été envoyée.
