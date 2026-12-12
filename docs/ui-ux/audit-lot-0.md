@@ -148,3 +148,11 @@ Le studio de publication indique les capacités vérifiées dans le code : Faceb
 Le calendrier global explique qu’un contenu publié apparaît à sa date réelle et un contenu à venir à sa date prévue; une carte expose les deux si elles diffèrent. Dans la fiche, un lien ouvre la matrice stratégique en conservant client, projet et mois. Le rapport précise que ses données peuvent provenir de collectes ou de saisies manuelles, que Du/Au filtrent la date de publication et que le relevé individuel conserve la date de collecte. Les synthèses publication/mois utilisent le dernier relevé par destination selon le modèle.
 
 Syntaxes PHP des vues touchées et `git diff --check` vérifiés. Aucune publication ni collecte réelle n’a été lancée. La validation navigateur, responsive et par profil reste à réaliser.
+
+## Lot UX 7 — changements intégrés
+
+Le démarrage guidé porte maintenant sur les étapes essentielles et une seule première idée. L’invitation d’un collègue est facultative, afin que l’onboarding puisse se terminer pour un utilisateur seul. La progression utilise `role=progressbar`, expose sa valeur et marque l’étape essentielle suivante.
+
+Le formulaire d’inscription transmet l’acceptation des conditions et de la politique, contrôlée aussi côté serveur. Le formulaire des intégrations API n’injecte plus les secrets déjà enregistrés dans le HTML; laisser le champ vide les conserve, tandis qu’une case permet de les effacer. Le layout fournit un lien d’évitement clavier, les messages flash sont annoncés par lecteur d’écran, le bouton du mot de passe de connexion expose son état, et les pages secondaires ne créent plus de landmarks `<main>` imbriqués.
+
+Syntaxe PHP des fichiers touchés et `git diff --check` vérifiés. Les parcours responsive et par profil restent à contrôler dans un navigateur avec des comptes de recette. L’acceptation n’est pas horodatée en base et le stockage existant des secrets `app_settings` reste à chiffrer dans un chantier séparé.

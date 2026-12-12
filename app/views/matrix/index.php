@@ -59,7 +59,7 @@ $matrixOptions = [
             <?php endif; ?>
         </aside>
 
-        <main class="matrix-main">
+        <div class="matrix-main">
             <details class="panel matrix-config" <?= !$matrix?'open':'' ?> data-matrix-config>
                 <summary><div><span class="matrix-eyebrow">Configuration</span><strong><?= $matrix?'Modifier la matrice':'Creer une matrice' ?></strong></div><span>Nom, references et formats <b>⌄</b></span></summary>
                 <form method="post" class="matrix-config-form">
@@ -86,7 +86,7 @@ $matrixOptions = [
                 </form>
             </section>
             <?php endif; ?>
-        </main>
+        </div>
     </div>
 
     <?php if ($matrix && $projectId): ?>

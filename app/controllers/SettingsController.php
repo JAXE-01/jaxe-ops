@@ -169,7 +169,7 @@ class SettingsController extends Controller {
                     $activeSection = 'integrations';
                 } elseif ($action === 'save_api_integrations') {
                     $this->requirePermission('integrations.manage');
-                    $apiIntegrationsConfig = $this->extractApiIntegrationsConfigFromRequest();
+                    $apiIntegrationsConfig = $this->mergeApiIntegrationsConfigFromRequest($apiIntegrationsConfig);
                     $this->settingsModel->saveApiIntegrationsConfig($apiIntegrationsConfig);
                     $this->flash('success', 'Configuration API enregistree.');
                     $activeSection = 'apis';
@@ -234,7 +234,9 @@ class SettingsController extends Controller {
                 $selectedUserOverrides = $this->mergeUserOverrides($selectedUserOverrides, $_POST['user_permissions'] ?? []);
                 $rolePermissionMatrix = $this->mergeRolePermissions($rolePermissionMatrix, $_POST['role_permissions'] ?? []);
                 $dolibarrConfig = array_merge($dolibarrConfig, $this->extractDolibarrConfigFromRequest());
-                $apiIntegrationsConfig = array_replace_recursive($apiIntegrationsConfig, $this->extractApiIntegrationsConfigFromRequest());
+                if (($_POST['settings_action'] ?? '') === 'save_api_integrations') {
+                    $apiIntegrationsConfig = $this->mergeApiIntegrationsConfigFromRequest($apiIntegrationsConfig);
+                }
             }
         }
 
@@ -305,6 +307,32 @@ class SettingsController extends Controller {
             'api_key' => $_POST['dolibarr_api_key'] ?? '',
             'entity' => $_POST['dolibarr_entity'] ?? ''
         ];
+    }
+
+    private function mergeApiIntegrationsConfigFromRequest(array $existing) {
+        $submitted = $this->extractApiIntegrationsConfigFromRequest();
+        $merged = array_replace_recursive($existing, $submitted);
+        $secretFields = [
+            'facebook' => ['app_secret', 'access_token'],
+            'linkedin' => ['client_secret', 'access_token'],
+            'instagram' => ['access_token'],
+            'tiktok' => ['password'],
+            'youtube' => ['password'],
+            'whatsapp' => ['password'],
+            'webhooks' => ['publication', 'kpi'],
+        ];
+        foreach ($secretFields as $provider => $fields) {
+            foreach ($fields as $field) {
+                $isCleared = !empty($_POST['clear_api_secrets'][$provider][$field]);
+                $newValue = trim((string) ($submitted[$provider][$field] ?? ''));
+                if ($isCleared) {
+                    $merged[$provider][$field] = '';
+                } elseif ($newValue === '') {
+                    $merged[$provider][$field] = (string) ($existing[$provider][$field] ?? '');
+                }
+            }
+        }
+        return $merged;
     }
 
     private function extractApiIntegrationsConfigFromRequest() {

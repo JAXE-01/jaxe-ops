@@ -14,6 +14,19 @@ foreach (['facebook','linkedin','instagram','tiktok','youtube','whatsapp'] as $n
     }
 }
 if (!$hasSocialCredential) { $settingsIncompleteSections['apis'] = 'A connecter'; }
+$apiSecretField = static function ($provider, $field, $name, $label) use ($apiIntegrationsConfig) {
+    $configured = trim((string) ($apiIntegrationsConfig[$provider][$field] ?? '')) !== '';
+    $safeProvider = htmlspecialchars((string) $provider, ENT_QUOTES, 'UTF-8');
+    $safeField = htmlspecialchars((string) $field, ENT_QUOTES, 'UTF-8');
+    $safeName = htmlspecialchars((string) $name, ENT_QUOTES, 'UTF-8');
+    $safeLabel = htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8');
+    $placeholder = $configured ? 'Configuré · vide = conserver' : 'À renseigner';
+    $html = '<div class="api-secret-field"><label class="field"><span>' . $safeLabel . '</span><input type="password" name="' . $safeName . '" value="" autocomplete="off" spellcheck="false" placeholder="' . $placeholder . '"></label>';
+    if ($configured) {
+        $html .= '<label class="settings-checkbox api-secret-clear"><input type="checkbox" name="clear_api_secrets[' . $safeProvider . '][' . $safeField . ']" value="1"><span>Effacer le secret enregistré</span></label>';
+    }
+    return $html . '</div>';
+};
 $GLOBALS['settingsIncompleteSections'] = $settingsIncompleteSections;
 
 function settings_section_url($section, array $extra = []) {
@@ -97,7 +110,7 @@ function settings_wcag_level($ratio) {
   </nav></details><?php endif; ?>
   <?php if ($activeSection !== ''): ?><a class="settings-sidebar-overview" href="<?= htmlspecialchars(route_url('/settings')) ?>">← Vue d’ensemble</a><?php endif; ?>
  </aside>
- <main class="settings-main-pane">
+ <div class="settings-main-pane">
 <section class="panel settings-overview-panel <?= $activeSection !== '' ? 'has-active-section' : '' ?>">
     <div class="panel-head">
         <div>
@@ -1020,7 +1033,7 @@ usort($priorityRows, static function ($left, $right) {
     <div class="panel-head">
         <div>
             <h2>Configuration API reseaux</h2>
-            <p class="panel-subtitle">Mode OAuth pour comptes centralises (Facebook, LinkedIn, Instagram) et mode direct user/mot de passe pour les autres reseaux.</p>
+            <p class="panel-subtitle">Mode OAuth pour comptes centralisés (Facebook, LinkedIn, Instagram). Les secrets ne sont jamais réaffichés : un champ vide les conserve; utilisez « Effacer » pour les supprimer.</p>
         </div>
     </div>
 
@@ -1052,31 +1065,31 @@ usort($priorityRows, static function ($left, $right) {
 
             <label class="field"><span>Facebook mode</span><input type="text" name="facebook_mode" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['facebook']['mode'] ?? 'oauth')) ?>"></label>
             <label class="field"><span>Facebook app id</span><input type="text" name="facebook_app_id" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['facebook']['app_id'] ?? '')) ?>"></label>
-            <label class="field"><span>Facebook app secret</span><input type="text" name="facebook_app_secret" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['facebook']['app_secret'] ?? '')) ?>"></label>
-            <label class="field"><span>Facebook access token</span><input type="text" name="facebook_access_token" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['facebook']['access_token'] ?? '')) ?>"></label>
+            <?= $apiSecretField('facebook', 'app_secret', 'facebook_app_secret', 'Facebook app secret') ?>
+            <?= $apiSecretField('facebook', 'access_token', 'facebook_access_token', 'Facebook access token') ?>
 
             <label class="field"><span>LinkedIn mode</span><input type="text" name="linkedin_mode" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['linkedin']['mode'] ?? 'oauth')) ?>"></label>
             <label class="field"><span>LinkedIn client id</span><input type="text" name="linkedin_client_id" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['linkedin']['client_id'] ?? '')) ?>"></label>
-            <label class="field"><span>LinkedIn client secret</span><input type="text" name="linkedin_client_secret" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['linkedin']['client_secret'] ?? '')) ?>"></label>
-            <label class="field"><span>LinkedIn access token</span><input type="text" name="linkedin_access_token" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['linkedin']['access_token'] ?? '')) ?>"></label>
+            <?= $apiSecretField('linkedin', 'client_secret', 'linkedin_client_secret', 'LinkedIn client secret') ?>
+            <?= $apiSecretField('linkedin', 'access_token', 'linkedin_access_token', 'LinkedIn access token') ?>
 
             <label class="field"><span>Instagram mode</span><input type="text" name="instagram_mode" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['instagram']['mode'] ?? 'oauth')) ?>"></label>
-            <label class="field"><span>Instagram access token</span><input type="text" name="instagram_access_token" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['instagram']['access_token'] ?? '')) ?>"></label>
+            <?= $apiSecretField('instagram', 'access_token', 'instagram_access_token', 'Instagram access token') ?>
 
             <label class="field"><span>TikTok mode</span><input type="text" name="tiktok_mode" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['tiktok']['mode'] ?? 'direct')) ?>"></label>
             <label class="field"><span>TikTok utilisateur</span><input type="text" name="tiktok_username" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['tiktok']['username'] ?? '')) ?>"></label>
-            <label class="field"><span>TikTok mot de passe</span><input type="password" name="tiktok_password" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['tiktok']['password'] ?? '')) ?>"></label>
+            <?= $apiSecretField('tiktok', 'password', 'tiktok_password', 'TikTok mot de passe') ?>
 
             <label class="field"><span>YouTube mode</span><input type="text" name="youtube_mode" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['youtube']['mode'] ?? 'direct')) ?>"></label>
             <label class="field"><span>YouTube utilisateur</span><input type="text" name="youtube_username" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['youtube']['username'] ?? '')) ?>"></label>
-            <label class="field"><span>YouTube mot de passe</span><input type="password" name="youtube_password" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['youtube']['password'] ?? '')) ?>"></label>
+            <?= $apiSecretField('youtube', 'password', 'youtube_password', 'YouTube mot de passe') ?>
 
             <label class="field"><span>WhatsApp mode</span><input type="text" name="whatsapp_mode" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['whatsapp']['mode'] ?? 'direct')) ?>"></label>
             <label class="field"><span>WhatsApp utilisateur</span><input type="text" name="whatsapp_username" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['whatsapp']['username'] ?? '')) ?>"></label>
-            <label class="field"><span>WhatsApp mot de passe</span><input type="password" name="whatsapp_password" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['whatsapp']['password'] ?? '')) ?>"></label>
+            <?= $apiSecretField('whatsapp', 'password', 'whatsapp_password', 'WhatsApp mot de passe') ?>
 
-            <label class="field"><span>Webhook publication</span><input type="text" name="webhooks_publication" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['webhooks']['publication'] ?? '')) ?>"></label>
-            <label class="field"><span>Webhook collecte KPI</span><input type="text" name="webhooks_kpi" value="<?= htmlspecialchars((string) ($apiIntegrationsConfig['webhooks']['kpi'] ?? '')) ?>"></label>
+            <?= $apiSecretField('webhooks', 'publication', 'webhooks_publication', 'Webhook publication') ?>
+            <?= $apiSecretField('webhooks', 'kpi', 'webhooks_kpi', 'Webhook collecte KPI') ?>
 
             <div class="form-actions">
                 <button class="button" type="submit">Enregistrer la configuration API</button>
@@ -1168,7 +1181,7 @@ usort($priorityRows, static function ($left, $right) {
 </section>
 <?php endif; ?>
 
- </main>
+ </div>
 </div>
 <script data-settings-navigation-script>
 (()=>{

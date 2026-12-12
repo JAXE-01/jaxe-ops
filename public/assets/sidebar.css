@@ -242,6 +242,9 @@ th {
 .settings-grid .settings-card-summary { grid-column:span 2; }
 .settings-defaults-list { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px; }
 .settings-section-groups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; margin-top:20px; }
+.api-secret-field { display:grid; align-content:start; gap:6px; min-width:0; }
+.api-secret-field .field { margin:0; }
+.api-secret-clear { margin:0; font-size:.75rem; }
 .settings-section-block { gap:0; padding:0; overflow:hidden; background:#fff; border:1px solid #e2e8f0; border-radius:16px; box-shadow:0 7px 22px rgba(17,39,69,.05); }
 .settings-section-block h3 { margin:0; padding:15px 17px 12px; color:#203a59; background:#f7f9fc; border-bottom:1px solid #e7ecf2; font-size:.76rem; font-weight:800; letter-spacing:.075em; text-transform:uppercase; }
 .settings-section-grid { display:grid; grid-template-columns:1fr; gap:0; }

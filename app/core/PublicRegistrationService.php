@@ -14,6 +14,7 @@ class PublicRegistrationService {
         $name=trim((string)($input['name']??''));$email=strtolower(trim((string)($input['email']??'')));
         $company=trim((string)($input['company']??''));$type=(string)($input['account_type']??'ClientCompany');
         $password=(string)($input['password']??'');$confirmation=(string)($input['password_confirmation']??'');
+        if(empty($input['accept_terms']))throw new RuntimeException('Vous devez accepter les conditions d’utilisation et la politique de confidentialité.');
         if($name===''||mb_strlen($name)>100)throw new RuntimeException('Renseignez votre nom complet.');
         if(!filter_var($email,FILTER_VALIDATE_EMAIL)||mb_strlen($email)>120)throw new RuntimeException('Adresse e-mail invalide.');
         if($company===''||mb_strlen($company)>150)throw new RuntimeException('Renseignez le nom de votre entreprise.');

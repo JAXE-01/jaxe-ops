@@ -25,7 +25,7 @@ $validated=count(array_filter($ideas,fn($i)=>$i['status']==='Validee'));
    <?php if($matrix):?><div class="mx-side-actions"><form method="post"><?php $hidden($matrix['id'],$clientId,$projectId,$month)?><button class="button secondary" name="action" value="clone_matrix">Dupliquer</button></form><form method="post" onsubmit="return confirm('Supprimer cette matrice ? Les contenus deja places au calendrier seront conserves.')"><?php $hidden($matrix['id'],$clientId,$projectId,$month)?><button class="mx-danger-link" name="action" value="delete_matrix">Supprimer</button></form></div><?php endif?>
   </aside>
 
-  <main class="mx-main">
+  <div class="mx-main">
    <details class="panel mx-settings" <?= !$matrix?'open':''?> data-config><summary><div><span class="mx-kicker">Configuration</span><strong><?= $matrix?'Parametres de '.$e($matrix['name']):'Nouvelle matrice'?></strong></div><span>Modifier les referentiels <b>⌄</b></span></summary>
     <form method="post" class="mx-grid"><?php $hidden($matrix['id']??0,$clientId,$projectId,$month)?><input type="hidden" name="action" value="<?= $matrix?'update_matrix':'create_matrix'?>"><label class="span-2">Nom<input required name="name" value="<?= $e($matrix['name']??'')?>"></label><label class="span-2">Description<input name="description" value="<?= $e($matrix['description']??'')?>"></label><?php foreach($refs as$key=>$meta):?><label><?= $e($meta[0])?><textarea rows="4" name="<?= $key?>_options"><?= $e(implode("\n",$matrix[$key.'_list']??[]))?></textarea></label><?php endforeach?><label>Nature par defaut<select name="default_deliverable_type"><option <?= ($matrix['default_deliverable_type']??'Video')==='Video'?'selected':''?>>Video</option><option <?= ($matrix['default_deliverable_type']??'')==='Visuel'?'selected':''?>>Visuel</option></select></label><label>Format favori<input name="default_format" value="<?= $e($matrix['default_format']??'')?>"></label><div class="span-2 mx-end"><button class="button"><?= $matrix?'Enregistrer':'Creer la matrice'?></button></div></form>
    </details>
@@ -45,7 +45,7 @@ $validated=count(array_filter($ideas,fn($i)=>$i['status']==='Validee'));
     </div>
    </section>
    <?php endif?>
-  </main>
+  </div>
  </div>
 
  <?php if($matrix):?>

@@ -267,6 +267,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
     <link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/app-experience.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/app-experience.css'))) ?>">
 </head>
 <body class="<?= $currentUser ? 'authenticated-user' : 'public-visitor' ?>" data-role-profile="<?= htmlspecialchars($roleProfile) ?>">
+<a class="skip-link" href="#app-main">Aller au contenu principal</a>
 <div class="global-loader" id="globalLoader" aria-hidden="true" role="status">
     <div class="global-loader-inner">
         <span class="global-loader-spinner"></span>
@@ -339,7 +340,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
         <?php endif; ?>
     </header>
 
-    <main class="content" id="app-main" data-live-refresh="30000"><?php require dirname(__DIR__).'/calendrier/month-context-bar.php'; ?>
+    <main class="content" id="app-main" tabindex="-1" data-live-refresh="30000"><?php require dirname(__DIR__).'/calendrier/month-context-bar.php'; ?>
         <header class="topbar">
             <div>
                 <h1><?= htmlspecialchars($pageTitle ?? 'Strax') ?></h1>
@@ -355,7 +356,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
         </header>
 
         <?php if ($flash): ?>
-            <div class="flash <?= htmlspecialchars($flash['type']) ?>" data-flash-message="<?= htmlspecialchars((string) ($flash['message'] ?? '')) ?>" data-flash-type="<?= htmlspecialchars((string) ($flash['type'] ?? 'info')) ?>"><?= htmlspecialchars($flash['message']) ?></div>
+            <div class="flash <?= htmlspecialchars($flash['type']) ?>" role="<?= ($flash['type'] ?? '') === 'error' ? 'alert' : 'status' ?>" aria-live="<?= ($flash['type'] ?? '') === 'error' ? 'assertive' : 'polite' ?>" data-flash-message="<?= htmlspecialchars((string) ($flash['message'] ?? '')) ?>" data-flash-type="<?= htmlspecialchars((string) ($flash['type'] ?? 'info')) ?>"><?= htmlspecialchars($flash['message']) ?></div>
         <?php endif; ?>
 
         <div class="toast-stack" id="appToastStack" aria-live="polite" aria-atomic="true"></div>
