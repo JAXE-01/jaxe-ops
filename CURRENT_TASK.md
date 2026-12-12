@@ -36,7 +36,7 @@ Corriger la déconnexion mobile GET refusée par le serveur et le bouton d’env
 
 ## État actuel
 
-Les deux défauts UX confirmés sont corrigés localement sur la branche dédiée. Le reste de l’audit est conservé comme référence. Les profils spécialisés restent non vérifiés en navigateur faute de comptes; l’échec Instagram et la divergence de version du studio sont hors de ces deux corrections.
+Les deux défauts UX confirmés sont corrigés et poussés sur `origin/codex/strax-v3.0-refonte-ux` dans le commit `5f05281`. Le reste de l’audit est conservé comme référence. Les profils spécialisés restent non vérifiés en navigateur faute de comptes; l’échec Instagram et la divergence de version du studio sont hors de ces deux corrections.
 
 ## Problèmes rencontrés
 
@@ -47,7 +47,7 @@ Les deux défauts UX confirmés sont corrigés localement sur la branche dédié
 
 ## Prochaine étape
 
-Vérifier la syntaxe PHP et le diff, puis pousser le commit sur `codex/strax-v3.0-refonte-ux`. Faire ensuite une recette navigateur mobile des deux corrections lorsqu’une instance liée à cette branche est disponible; traiter séparément la publication Instagram.
+Déployer cette branche dans un environnement de recette et refaire la vérification mobile de la sortie et du bouton de transmission. Traiter séparément l’échec Instagram; poursuivre ensuite le lot 1 UX après validation de cette livraison.
 
 ## Tests
 
