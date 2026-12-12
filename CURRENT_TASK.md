@@ -26,7 +26,7 @@ Rendre l’étape suivante plus facile à retrouver depuis le tableau projet et 
 
 ## État actuel
 
-Les changements sont implémentés localement. La syntaxe PHP des trois fichiers concernés et `git diff --check` passent. Aucun parcours de validation en production ou en base réelle n’a été déclenché. Les lots 3 et 4 sont fonctionnellement renforcés dans le tableau projet et l’écran de validation groupée; le contrôle navigateur mobile/desktop reste à faire avant de pousser.
+Les changements sont poussés sur `origin/codex/strax-v3.0-refonte-ux` dans le commit `976f3fa`. La syntaxe PHP et JavaScript et `git diff --check` passent. Aucun parcours de validation en production ou en base réelle n’a été déclenché. Le contrôle navigateur mobile/desktop et par profil reste à faire.
 
 ## Problèmes rencontrés
 
@@ -35,7 +35,7 @@ Les changements sont implémentés localement. La syntaxe PHP des trois fichiers
 
 ## Prochaine étape
 
-Relire le diff, vérifier visuellement les vues en desktop et mobile avec données de recette, puis pousser les changements sur `codex/strax-v3.0-refonte-ux`.
+Vérifier visuellement les vues en desktop et mobile avec données de recette, puis faire une recette par profil lorsqu’un environnement et des comptes adaptés seront disponibles.
 
 ## Vérifications
 
