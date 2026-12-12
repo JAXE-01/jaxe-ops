@@ -126,7 +126,7 @@ $barWidth = min(90, ($barPlotWidth / $barCount) * 0.65);
     <div class="panel-head">
         <div>
             <h2>Statistiques & rapports</h2>
-            <p class="panel-subtitle">Analysez les publications collectées automatiquement et exportez des rapports prêts à partager.</p>
+            <p class="panel-subtitle">Analysez les données collectées depuis les comptes connectés ou saisies manuellement, puis exportez des rapports prêts à partager.</p>
         </div>
         <div class="report-icon-actions" id="report-export-actions" aria-label="Exporter les statistiques">
             <a class="report-icon-button" href="<?= htmlspecialchars(report_export_url('pdf','selection',$filterQuery)) ?>" title="PDF des tableaux sélectionnés" aria-label="PDF des tableaux sélectionnés">▤</a>
@@ -210,6 +210,9 @@ $barWidth = min(90, ($barPlotWidth / $barCount) * 0.65);
             <a class="report-icon-button" href="<?= htmlspecialchars(route_url('/reporting-metric')) ?>" title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5M4 4v4.5h4.5"/></svg></a>
         </div>
     </form>
+
+<style>.reporting-data-note{display:grid;gap:4px;margin-top:12px;padding:11px 14px;border-left:3px solid #4381b1;border-radius:8px;background:#f2f8fc;color:#4d6378;font-size:12px;line-height:1.5}.reporting-data-note strong{color:#29445f}</style>
+<aside class="reporting-data-note" role="note"><strong>Comment lire ces chiffres</strong><span>Les filtres « Du/Au » portent sur la date de publication. Les relevés individuels affichent aussi leur date de collecte; les synthèses par publication et par mois retiennent le dernier relevé disponible pour chaque destination. Une métrique indisponible apparaît sous forme de tiret.</span></aside>
 </section>
 
 <?php if ($canManage): ?>

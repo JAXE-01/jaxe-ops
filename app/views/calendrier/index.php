@@ -217,7 +217,7 @@ if (!function_exists('cal_global_type_icon')) {
     <div class="panel-head">
         <div>
             <h2>Calendrier global mensuel</h2>
-            <p class="panel-subtitle">Planification de tous les contenus du mois, tous clients confondus, avec etat du workflow par publication.</p>
+            <p class="panel-subtitle">Un contenu publié apparaît à sa date réelle; un contenu à venir apparaît à sa date prévue. Ouvrez une publication pour comparer les deux dates.</p>
         </div>
         <button type="button" class="button secondary" id="global-calendar-toggle" aria-expanded="<?= $openGlobalCalendar ? 'true' : 'false' ?>" aria-controls="global-calendar-body"><?= $openGlobalCalendar ? 'Masquer' : 'Afficher' ?></button>
     </div>
@@ -357,6 +357,8 @@ if (!function_exists('cal_global_type_icon')) {
                                     <span class="global-calendar-type-icon" title="<?= htmlspecialchars((string) ($item['type_livrable'] ?? 'Contenu')) ?>"><?= htmlspecialchars(cal_global_type_icon($item['type_livrable'] ?? '')) ?></span>
                                     <span class="global-calendar-client" style="color: <?= htmlspecialchars($stageTextColor) ?>;"><?= htmlspecialchars((string) ($item['client_nom'] ?? 'Client')) ?></span>
                                     <span class="global-calendar-title" style="color: <?= htmlspecialchars($stageTextColor) ?>;"><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?><?= !empty($item['date_publication_reelle']) ? ' · publié' : '' ?></span>
+                                    <?php $plannedCalendarDate = (string) ($item['date_planifiee'] ?? ''); $actualCalendarDate = (string) ($item['date_publication_reelle'] ?? ''); ?>
+                                    <small class="global-calendar-dates"><?php if ($actualCalendarDate !== ''): ?>Réelle : <?= htmlspecialchars(date('d/m/Y', strtotime($actualCalendarDate))) ?><?php if ($plannedCalendarDate !== '' && $plannedCalendarDate !== $actualCalendarDate): ?> · prévue : <?= htmlspecialchars(date('d/m/Y', strtotime($plannedCalendarDate))) ?><?php endif; ?><?php elseif ($plannedCalendarDate !== ''): ?>Prévue : <?= htmlspecialchars(date('d/m/Y', strtotime($plannedCalendarDate))) ?><?php endif; ?></small>
                                 </a>
                             <?php endforeach; ?>
                         <?php endif; ?>

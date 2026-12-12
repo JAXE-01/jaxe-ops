@@ -2101,6 +2101,8 @@ textarea {
     grid-column: 3;
 }
 
+.global-calendar-dates { grid-column: 3; color: var(--muted); font-size: .66rem; line-height: 1.3; }
+
 .detail-card-accent {
     border-left: 3px solid #65a8df;
     background: #f0f7fd;

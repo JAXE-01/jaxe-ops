@@ -140,3 +140,11 @@ Sur `codex/strax-v3.0-refonte-ux`, le tableau projet affiche désormais un lien 
 L’écran de validations groupées permet de sélectionner ou désélectionner l’ensemble, affiche le nombre sélectionné et récapitule chaque élément et la décision avant l’envoi. Après une opération réussie, le message de résultat énumère les éléments traités et leur décision. Le serveur garde le traitement atomique et revalide l’accès, le périmètre et l’éligibilité de chaque tâche; une erreur annule le groupe entier.
 
 Vérifications locales : syntaxe PHP du contrôleur et des vues concernés, plus `git diff --check`, réussis. Le rendu responsive et les parcours par profil restent à vérifier en recette; aucune décision réelle n’a été envoyée.
+
+## Lots UX 5 et 6 — changements intégrés
+
+Le studio de publication indique les capacités vérifiées dans le code : Facebook et Instagram, LinkedIn pour le texte, YouTube pour les vidéos MP4; TikTok reste non publiable tant que Content Posting API n’est pas disponible, et X n’a pas d’adaptateur. Le mode immédiat ou programmé s’exécute après approbation. Le bouton d’approbation, la date de demande/date prévue, les horodatages réels par destination et les publications partielles sont maintenant distingués. L’action de reprise signale qu’elle ouvre une nouvelle série de tentatives, tandis que l’historique conserve les événements précédents.
+
+Le calendrier global explique qu’un contenu publié apparaît à sa date réelle et un contenu à venir à sa date prévue; une carte expose les deux si elles diffèrent. Dans la fiche, un lien ouvre la matrice stratégique en conservant client, projet et mois. Le rapport précise que ses données peuvent provenir de collectes ou de saisies manuelles, que Du/Au filtrent la date de publication et que le relevé individuel conserve la date de collecte. Les synthèses publication/mois utilisent le dernier relevé par destination selon le modèle.
+
+Syntaxes PHP des vues touchées et `git diff --check` vérifiés. Aucune publication ni collecte réelle n’a été lancée. La validation navigateur, responsive et par profil reste à réaliser.
