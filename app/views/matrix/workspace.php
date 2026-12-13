@@ -26,10 +26,13 @@ $validated=count(array_filter($ideas,fn($i)=>$i['status']==='Validee'));
   </aside>
 
   <div class="mx-main">
-   <details class="panel mx-settings" <?= !$matrix?'open':''?> data-config><summary><div><span class="mx-kicker">Configuration</span><strong><?= $matrix?'Parametres de '.$e($matrix['name']):'Nouvelle matrice'?></strong></div><span>Modifier les referentiels <b>⌄</b></span></summary>
+   <details class="panel mx-settings" data-config><summary><div><span class="mx-kicker">Configuration</span><strong><?= $matrix?'Parametres de '.$e($matrix['name']):'Nouvelle matrice'?></strong></div><span><?= $matrix?'Modifier les référentiels':'Créer une matrice'?> <b>⌄</b></span></summary>
     <form method="post" class="mx-grid"><?php $hidden($matrix['id']??0,$clientId,$projectId,$month)?><input type="hidden" name="action" value="<?= $matrix?'update_matrix':'create_matrix'?>"><label class="span-2">Nom<input required name="name" value="<?= $e($matrix['name']??'')?>"></label><label class="span-2">Description<input name="description" value="<?= $e($matrix['description']??'')?>"></label><?php foreach($refs as$key=>$meta):?><label><?= $e($meta[0])?><textarea rows="4" name="<?= $key?>_options"><?= $e(implode("\n",$matrix[$key.'_list']??[]))?></textarea></label><?php endforeach?><label>Nature par defaut<select name="default_deliverable_type"><option <?= ($matrix['default_deliverable_type']??'Video')==='Video'?'selected':''?>>Video</option><option <?= ($matrix['default_deliverable_type']??'')==='Visuel'?'selected':''?>>Visuel</option></select></label><label>Format favori<input name="default_format" value="<?= $e($matrix['default_format']??'')?>"></label><div class="span-2 mx-end"><button class="button"><?= $matrix?'Enregistrer':'Creer la matrice'?></button></div></form>
    </details>
 
+   <?php if(!$matrix): ?>
+   <section class="panel mx-empty mx-matrix-library-home" aria-labelledby="matrix-library-title"><div aria-hidden="true">▤</div><h2 id="matrix-library-title">Bibliothèque des matrices</h2><p><?= $matrices ? count($matrices).' matrice(s) disponible(s) pour ce client.' : 'Aucune matrice n’a encore été créée pour ce client.' ?> Sélectionnez une matrice dans la liste, ou créez-en une. La matrice est facultative : vous pouvez aussi travailler directement dans le calendrier.</p><button type="button" class="button" data-new-matrix><?= $matrices ? 'Créer une matrice' : 'Créer la première matrice' ?></button></section>
+   <?php endif; ?>
    <?php if($matrix):?>
    <?php require __DIR__.'/compatibility.php'; ?>
    <section class="mx-tabs panel">
@@ -63,7 +66,7 @@ document.querySelector('[data-client-change]')?.addEventListener('change',e=>e.t
 document.querySelector('[data-project-change]')?.addEventListener('change',e=>e.target.form.submit());
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab)}));
 document.querySelector('[data-select-all]')?.addEventListener('change',e=>document.querySelectorAll('.mx-select').forEach(x=>x.checked=e.target.checked));
-document.querySelector('[data-new-matrix]')?.addEventListener('click',()=>{const d=document.querySelector('[data-config]');if(d){d.open=true;d.querySelector('[name=action]').value='create_matrix';d.querySelector('[name=matrix_id]').value='0';d.querySelector('[name=name]').value='';d.scrollIntoView({behavior:'smooth'})}});
+document.querySelectorAll('[data-new-matrix]').forEach(button=>button.addEventListener('click',()=>{const d=document.querySelector('[data-config]');if(d){d.open=true;d.querySelector('[name=action]').value='create_matrix';d.querySelector('[name=matrix_id]').value='0';d.querySelector('[name=name]').value='';d.scrollIntoView({behavior:'smooth'})}}));
 const anchor=document.querySelector('[data-anchor-type]'),options=document.querySelector('[data-anchor-options]'),all=document.querySelector('[data-anchor-all]');
 const escapeHtml=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const renderAnchors=()=>{const data=JSON.parse(document.querySelector(anchor.value==='Produit'?'[data-products]':'[data-targets]').textContent);options.innerHTML=data.map(x=>`<label><input type="checkbox" name="anchor_values[]" value="${escapeHtml(x)}"><span>${escapeHtml(x)}</span></label>`).join('');all.checked=false;all.indeterminate=false};

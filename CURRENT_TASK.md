@@ -1,12 +1,17 @@
 # Tâche actuelle
 
-Exécution des lots UX 13 à 15 sur `codex/strax-v3.0-refonte-ux`.
+Audit et exécution initiale des lots UX 16 à 23 sur `codex/strax-v3.0-refonte-ux`.
 
 ## Objectif
 
-Définir Kanban par défaut et la préférence personnelle, maintenir des vues partageables avec navigation navigateur, simplifier la fiche tâche, et clarifier les indicateurs/repères calendaires sans confondre rappel, programmation, publication partielle ou confirmation.
+Auditer les formulaires de projet, le contenu direct, le répertoire client, les matrices, les réseaux sociaux, les rôles, le démarrage et les imports; commencer par les protections UX de création/édition de projet et documenter les dépendances de données avant les migrations.
 
 ## Travail réalisé
+
+- Lots 13 à 15 poussés dans `ace70dc`; état détaillé dans `docs/ui-ux/lots-13-15-audit.md`.
+- Audit statique des lots 16 à 23 consigné dans `docs/ui-ux/lots-16-23-audit.md`.
+- Lot 16 : formulaire projet explicite sur les effets du forfait, des rôles et des validations. Toute modification structurelle ciblée sur un projet avec pipeline exige une confirmation côté serveur avant la synchronisation. Pas de changement des transitions ni des règles d’accès.
+- Lot 19 : l’écran Matrice ouvre maintenant sur la bibliothèque client, sans présélectionner la première matrice; Créer reste une action explicite et la matrice est facultative.
 
 - Lot 4 : recherche projet par nom de projet ou de client, en complément des filtres existants; navigation Vue d’ensemble / Stratégie / Contenus / Calendrier / Résultats depuis la fiche projet, avec liens filtrés par permission.
 - Les valeurs d’une idée stratégique synchronisée sont copiées au contenu et au snapshot `content_compositions`; la banque bloque la modification d’idées synchronisées. La fiche projet garde les paramètres client, projet et mois lors du lien vers la matrice.
@@ -41,7 +46,7 @@ Définir Kanban par défaut et la préférence personnelle, maintenir des vues p
 
 ## État actuel
 
-Les lots 11/12 sont livrés dans le commit antérieur. Les lots 13 à 15 sont prêts localement sur `codex/strax-v3.0-refonte-ux`; ils ajoutent la migration `20261213_002_user_preferences.sql`, non appliquée. Lint PHP, vérification ciblée du calendrier éditorial et `git diff --check` passent. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, application de migration ou modification de données n’a été effectué.
+Les lots 11 à 15 sont poussés. Les lots 16 à 23 sont en cours; le garde-fou d’édition projet et l’accueil bibliothèque du Lot 19 sont codés localement avec leur audit. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, application de migration ou modification de données n’a été effectué.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
@@ -55,7 +60,7 @@ Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partage
 
 ## Prochaine étape
 
-Quand MySQL sera disponible : appliquer la migration sur une base de recette; réconcilier les indicateurs globaux et destinations partielles avec les lignes SQL réelles; tester les préférences et URLs Retour/Avancer; contrôler le calendrier TG et les fiches de tâche responsive/clavier. Sections Stratégie/Résultats en panneaux intégrés et recette multi-profils restent à traiter. Puis poursuivre les lots 16 à 27. Aucun envoi social réel pendant les recettes.
+Poursuivre les lots 17 à 23 après validation des modèles de données et des dépendances listées dans `docs/ui-ux/lots-16-23-audit.md`; vérifier le lint et le formulaire projet; appliquer ensuite les migrations sur une base de recette et exécuter la matrice MySQL multi-profils. Pour les connecteurs sociaux, vérifier la documentation fournisseur avant codage et utiliser des transports simulés. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -69,3 +74,4 @@ Quand MySQL sera disponible : appliquer la migration sur une base de recette; r�
 - `scripts/database_deploy.php` en mode dry-run : **NON ABOUTI**; `127.0.0.1` ne répond pas et le bootstrap PHP a averti d’un refus d’accès au dossier de session. Aucun `--apply` n’a été passé.
 - Aucune recette MySQL, test de publication ou suite de régression n’a été exécuté. Aucun envoi de publication réelle n’a été déclenché.
 - Lots 13 à 15 : lint PHP des modèles, contrôleurs, helper et vues modifiés : **PASS**; `git diff --check` : **PASS**; helper calendrier confirme les événements fixes et rappels mensuels de décembre 2026 : **PASS**. Migration et recettes MySQL/navigateur : **NON EXÉCUTÉES**, base locale indisponible.
+- Lots 16 à 23 : lint PHP des contrôleurs/vues concernés à exécuter avant livraison; aucune recette MySQL/browser réalisée pour cette tranche.

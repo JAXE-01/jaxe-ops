@@ -41,6 +41,12 @@ function field_multiselect_values($value) {
         <?php if (!empty($returnTo)): ?>
             <input type="hidden" name="return_to" value="<?= htmlspecialchars($returnTo) ?>">
         <?php endif; ?>
+        <?php if (($module['route'] ?? '') === 'projet' && !empty($record['id']) && !empty($projectHasWorkflowHistory)): ?>
+            <div class="info-banner field-wide" role="note">
+                <strong>Projet déjà engagé.</strong> Modifier le client, les dates, le forfait, les quotas, les réseaux ou les responsables peut resynchroniser les tâches et déplacer des contenus futurs. Vérifiez le calendrier et les échéances après l’enregistrement.
+                <label class="field project-reconfiguration-confirm"><input type="checkbox" name="confirm_project_reconfiguration" value="1" <?= !empty($record['confirm_project_reconfiguration']) ? 'checked' : '' ?>> Je confirme la reconfiguration du pipeline si j’ai modifié ces réglages.</label>
+            </div>
+        <?php endif; ?>
         <?php if(($module['table']??'')==='projets')require __DIR__.'/editorial-cadence.php'; ?><?php if(($module['table']??'')==='projets')require __DIR__.'/validation-policy.php'; ?>
         <?php foreach ($module['formFields'] as $field => $meta): ?>
             <?php $value = field_value($record, $field); ?>

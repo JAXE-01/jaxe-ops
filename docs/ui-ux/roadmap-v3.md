@@ -33,6 +33,21 @@ Ce document transforme les demandes en lots ordonnés. Il ne certifie pas les co
 
 Les changements de code et leurs limites sont détaillés dans `docs/ui-ux/lots-13-15-audit.md`.
 
+## Suivi d’exécution — lots 16 à 23
+
+| Lot | État | Livré / restant |
+|---|---|---|
+| 16 — Création et modification de projet | Partiel | Audit des effets de synchronisation; explications du formulaire renforcées et confirmation serveur exigée pour les changements structurels d’un projet avec pipeline. Recette brouillon/actif/changement client et vérification des tâches après synchronisation restent à faire. |
+| 17 — Contenu direct sans brief préalable | Audité | Création bloquée par le modèle actuel attaché aux quotas et plans. Définir origine directe, quota, validation et publication avant implémentation. |
+| 18 — Répertoire client et contacts | Audité | Le modèle client ne porte pas encore de type Personne/Entreprise ni de contacts métier séparés. Établir la reprise des données et les règles de documents/consentement avant migration. |
+| 19 — Matrice facultative et historique | Partiel | La bibliothèque client est maintenant l’écran d’accueil, sans sélection automatique. L’affectation reste facultative et les snapshots `content_compositions` existants doivent être recettés avec MySQL. |
+| 20 — Comptes sociaux et capacités réelles | Audité statiquement | Capacités déclarées dans l’état projet; avant tout connecteur, vérifier documentation officielle, sandbox et idempotence. |
+| 21 — Utilisateurs, équipe et accès | Audité statiquement | Rôles et permissions séparés partiellement; matrice complète multi-tenant/revocation requiert profils et base de recette. |
+| 22 — Démarrage et cibles client | Audité | Onboarding projet présent, tâche cibles/relances fiables dépend des contacts, consentements et fournisseur. |
+| 23 — Centre d’import | Audité | Import éditorial avec aperçu déjà présent; catalogue multi-domaines dépend des schémas stables et de règles de dédoublonnage par type. |
+
+Le détail factuel et les garde-fous sont dans `docs/ui-ux/lots-16-23-audit.md`. Les audits ne valent pas recette fonctionnelle; les extensions de schéma restent suspendues à la base MySQL de recette.
+
 Chaque lot comprend d’abord l’audit et les critères d’acceptation, puis les changements ciblés et la recette. Les lots marqués **bloqués par MySQL** nécessitent une base de recette isolée et des utilisateurs synthétiques avant certification.
 
 | Lot | Priorité | Périmètre et proposition | Dépendances / sortie attendue |

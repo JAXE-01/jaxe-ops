@@ -31,7 +31,7 @@ class MatrixController extends Controller {
         }
 
         $matrices = $this->matricesForClient($clientId);
-        $matrixId = (int) ($_GET['matrix_id'] ?? ($matrices[0]['id'] ?? 0));
+        $matrixId = (int) ($_GET['matrix_id'] ?? 0);
         $matrix = $this->findMatrix($matrixId, $clientId);
         $ideas = $matrix ? $this->ideasForContext($matrixId, $projectId, $month) : [];
         $this->render('matrix/workspace', ['pageTitle'=>'Matrice de creation','clients'=>$clients,'projects'=>$projects,'clientId'=>$clientId,'projectId'=>$projectId,'month'=>$month,'matrices'=>$matrices,'matrix'=>$matrix,'ideas'=>$ideas]);
