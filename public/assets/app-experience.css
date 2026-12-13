@@ -1220,12 +1220,9 @@ details[open] > summary[data-icon-toggle="true"]::before {
   grid-column: span 2;
 }
 
-/* Keep sticky workflow steps below the page title and its month controls. */
+/* Page headers and workflow steps stay in document flow to prevent overlap. */
+.topbar,
 .workflow-workbench-nav {
-  top: 148px;
-}
-@media (max-width: 900px) {
-  .workflow-workbench-nav {
-    top: 132px;
-  }
+  position: static;
+  top: auto;
 }

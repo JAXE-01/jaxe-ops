@@ -109,7 +109,7 @@ L’accueil garde ses indicateurs et le pilotage projet. Les indicateurs « À f
 
 Les tâches opérationnelles restent limitées par `UserScope`, au type et à la personne assignée. Les profils pouvant gérer les projets gardent une vue séparée de l’équipe, dans le périmètre tenant/grant déjà appliqué. Le décompte « À attribuer » et son filtre ne sont pas rendus aux rôles restreints. Une tâche bloquée apparaît comme état d’attente sans lien d’action qui échouerait; les autres lignes vont vers la tâche autorisée.
 
-Les barres d’étapes sticky d’une fiche doivent rester sous l’en-tête sticky et ses contrôles de contexte (mois, actions). Réserver au moins la hauteur réelle de l’en-tête dans leur décalage `top`; adapter cet espace quand l’en-tête passe sur plusieurs lignes en mobile.
+L’en-tête de page et la barre d’étapes d’une fiche restent dans le flux normal du document. Ne pas les rendre sticky sans conteneur et décalage testés ensemble : l’en-tête peut alors recouvrir le titre ou le premier panneau quand le navigateur restaure la position de défilement.
 
 ## Lots 4 à 6 — Projets, contenus et workflow
 
