@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Lot UX 10 — Recette et livraison, branche `codex/strax-v3.0-refonte-ux`. Les changements locaux non commités des lots 1 à 9 sont toujours présents dans l’arbre de travail.
+Audit complémentaire et plan de lots V3, branche `codex/strax-v3.0-refonte-ux`.
 
 ## Objectif
 
-Recetter les changements UX à 360, 768, 1024 et 1440 px, à 200 % et au clavier; consigner les tests exécutés et les limites de la recette multi-profils, sans envoyer de publication réelle.
+Organiser les nouvelles demandes UX/fonctionnelles en lots exploitables et préparer leur exécution incrémentale, en conservant les blocages de recette connus et sans envoi réel sur les réseaux.
 
 ## Travail réalisé
 
@@ -19,6 +19,7 @@ Recetter les changements UX à 360, 768, 1024 et 1440 px, à 200 % et au clavier
 - Lot 9 : audit statique des invitations, rôles, suspension/réactivation, inscription et connexions OAuth. Les contrôles tenant/organisation et les validations de jeton OAuth existent déjà côté serveur; pas de changement métier supplémentaire requis par cet audit statique.
 - Lot 10 : contrôle navigateur local en lecture seule d’Accueil et Mon travail aux largeurs 360, 768, 1024 et 1440 px, puis contrôle visuel à 200 % et vérification ponctuelle du focus clavier. Le bouton flottant « Installer Strax » recouvre du contenu à 360–1024 px.
 - Tests isolés réussis : présentation des rapports, métriques Instagram, capacités des adaptateurs sociaux, demandes de validation avec SQLite/mails simulés, contexte de publication UI. Détails dans `docs/ui-ux/lot-10-recette-livraison.md`.
+- Audit complémentaire des demandes du 13 décembre et plan des lots 11 à 27 ajoutés dans `docs/ui-ux/roadmap-v3.md`. Les constats sont distingués des hypothèses qui nécessitent MySQL, comptes multi-profils ou documentation fournisseur à jour.
 
 ## Fichiers importants
 
@@ -49,7 +50,7 @@ Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partage
 
 ## Prochaine étape
 
-Rétablir MySQL sur une base de recette isolée, corriger le chemin de session PHP CLI si nécessaire, puis rejouer les tests bloqués avec les six profils du cahier. Corriger le recouvrement du bouton « Installer Strax », installer/configurer Playwright dans l’environnement prévu ou exécuter son contrôle, compléter les états d’erreur et la navigation clavier, puis archiver des captures expurgées. Vérifier les migrations sans déclencher de publication. Les lots 1 à 10 ne sont pas encore certifiés livrés; revenir au lot 0 à la fin comme demandé.
+Commencer par le Lot 11 du plan : rétablir une base MySQL de recette isolée et diagnostiquer les erreurs 500 de Mon équipe et Accès agence. Puis exécuter les lots 12 à 27 dans l’ordre et avec les critères de `docs/ui-ux/roadmap-v3.md`. Aucun envoi social réel pendant les recettes. Les lots 10 et suivants ne sont pas tous certifiés terminés.
 
 ## Tests et vérifications
 
