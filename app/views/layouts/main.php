@@ -36,11 +36,18 @@ if ($currentUser) {
 
 $mainNavItems = [
     [
-        'label' => 'Dashboard',
+        'label' => 'Accueil',
         'href' => route_url('/'),
         'match' => [route_url('/'), route_url('')],
         'permission' => 'dashboard.view',
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4V4Zm9 0h7v4h-7V4ZM4 13h4v7H4v-7Zm6 0h10v7H10v-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'
+    ],
+    [
+        'label' => 'Mon travail',
+        'href' => route_url('/mon-travail'),
+        'match' => [route_url('/mon-travail')],
+        'permission' => 'calendar.view',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM8 9h8M8 12h8M8 15h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
         'label' => 'Démarrage',
@@ -57,28 +64,28 @@ $mainNavItems = [
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
-        'label' => 'Calendrier global',
+        'label' => 'Calendrier',
         'href' => route_url('/calendrier-global'),
         'match' => [route_url('/calendrier-global')],
         'permission' => 'calendar.view',
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v3M17 2v3M4 8h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 7h3v3H8v-3Zm5 0h3v3h-3v-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
-        'label' => 'Pilotage',
+        'label' => 'Contenus',
         'href' => route_url('/calendrier'),
         'match' => [route_url('/calendrier')],
         'permission' => 'calendar.view',
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v8m0-8 6-2m-6 2-6-2m6 2 5 5m-5-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
-        'label' => 'Import en masse',
+        'label' => 'Importer',
         'href' => route_url('/import-masse'),
         'match' => [route_url('/import-masse')],
         'permission' => 'calendar.view',
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
-        'label' => 'Validations en masse',
+        'label' => 'À valider',
         'href' => route_url('/validation-masse'),
         'match' => [route_url('/validation-masse')],
         'permission' => 'calendar.view',
@@ -127,7 +134,7 @@ $mainNavItems = [
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Zm4 4h8M8 12h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
-        'label' => 'Documentation',
+        'label' => 'Aide & documentation',
         'href' => route_url('/documentation'),
         'match' => [route_url('/documentation')],
         'permission' => 'calendar.view',
@@ -218,6 +225,7 @@ if ($currentUser) {
         if (!$this->can($item['permission'] ?? null)) {
             continue;
         }
+        if (($item['label'] ?? '') === 'Mon travail' && !$this->can('dashboard.view')) { continue; }
         if (($item['label'] ?? '') === 'Administration SaaS' && (!$isPlatformAdmin || $workspaceMode !== 'platform')) { continue; }
         if (($item['label'] ?? '') === 'Acces agences') { $membership=(string)($organizationContext['membership_role']??''); if(!$isPlatformAdmin&&!in_array($membership,['Owner','Admin'],true)){continue;} }
         if ($workspaceMode === 'platform' && ($item['label'] ?? '') !== 'Administration SaaS') { continue; }
@@ -225,8 +233,34 @@ if ($currentUser) {
     }
 }
 
-$mobilePrimaryNavItems = array_slice($allowedMainNavItems, 0, 4);
-$mobileOverflowNavItems = array_slice($allowedMainNavItems, 4);
+$desktopNavOrder = [
+    'Accueil', 'Mon travail', 'Contenus', 'Calendrier', 'Importer', 'À valider',
+    'Projets', 'Clients', 'Matrice de creation', 'Publications', 'Comptes sociaux',
+    'Messages & commentaires', 'Statistiques & rapports', 'Aide & documentation', 'Realisations',
+    'Export documents', 'Démarrage', 'Mon equipe', 'Acces agences', 'Administration SaaS',
+];
+$desktopNavRank = array_flip($desktopNavOrder);
+usort($allowedMainNavItems, static function ($left, $right) use ($desktopNavRank) {
+    $leftRank = $desktopNavRank[$left['label'] ?? ''] ?? 1000;
+    $rightRank = $desktopNavRank[$right['label'] ?? ''] ?? 1000;
+    return $leftRank <=> $rightRank;
+});
+
+$mobileNavPriorityByProfile = [
+    'cc' => ['Mon travail', 'Contenus', 'Importer', 'À valider', 'Calendrier', 'Accueil'],
+    'clientele' => ['À valider', 'Mon travail', 'Calendrier', 'Contenus', 'Accueil'],
+    'prod' => ['Mon travail', 'Contenus', 'Calendrier', 'À valider', 'Accueil'],
+    'default' => ['Mon travail', 'À valider', 'Contenus', 'Calendrier', 'Importer', 'Accueil'],
+];
+$mobileNavPriority = array_flip($mobileNavPriorityByProfile[$roleProfile] ?? $mobileNavPriorityByProfile['default']);
+$mobileNavItems = $allowedMainNavItems;
+usort($mobileNavItems, static function ($left, $right) use ($mobileNavPriority) {
+    $leftRank = $mobileNavPriority[$left['label'] ?? ''] ?? 1000;
+    $rightRank = $mobileNavPriority[$right['label'] ?? ''] ?? 1000;
+    return $leftRank <=> $rightRank;
+});
+$mobilePrimaryNavItems = array_slice($mobileNavItems, 0, 4);
+$mobileOverflowNavItems = array_slice($mobileNavItems, 4);
 
 $mobileUtilityItems = [];
 if ($currentUser) {
@@ -292,15 +326,15 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
                 <strong><?= htmlspecialchars($organizationContext['name'] ?? 'Jaxe Communication') ?></strong>
                 <span><?= htmlspecialchars($organizationContext['account_type'] ?? 'Agency') ?> · <?= htmlspecialchars($organizationContext['membership_role'] ?? '') ?></span>
             </div>
-                        <?php if ($isPlatformAdmin): ?><div class="workspace-switch" aria-label="Changer d espace"><a class="<?= $workspaceMode==='platform'?'active':'' ?>" href="<?= htmlspecialchars(route_url('/workspace-mode/mode/platform')) ?>">SaaS</a><a class="<?= $workspaceMode==='agency'?'active':'' ?>" href="<?= htmlspecialchars(route_url('/workspace-mode/mode/agency')) ?>">Agence</a></div><?php endif; ?>
+                        <?php if ($isPlatformAdmin): ?><nav class="workspace-switch" aria-label="Changer d’espace de travail"><a class="<?= $workspaceMode==='platform'?'active':'' ?>" href="<?= htmlspecialchars(route_url('/workspace-mode/mode/platform')) ?>" aria-current="<?= $workspaceMode==='platform'?'page':'false' ?>">Administration SaaS</a><a class="<?= $workspaceMode==='agency'?'active':'' ?>" href="<?= htmlspecialchars(route_url('/workspace-mode/mode/agency')) ?>" aria-current="<?= $workspaceMode==='agency'?'page':'false' ?>">Espace agence</a></nav><?php endif; ?>
             <nav class="top-nav top-nav-unified" aria-label="Navigation principale">
                 <?php $lastNavGroup = ''; ?>
                 <?php foreach ($allowedMainNavItems as $item): ?>
                     <?php
                     $navLabel = (string) ($item['label'] ?? '');
-                    if (in_array($navLabel, ['Dashboard', 'Démarrage', 'Calendrier global', 'Pilotage', 'Clients', 'Projets'], true)) {
+                    if (in_array($navLabel, ['Accueil', 'Mon travail', 'Démarrage', 'Clients', 'Projets'], true)) {
                         $navGroup = 'Espace de travail';
-                    } elseif (in_array($navLabel, ['Matrice de creation', 'Publications', 'Comptes sociaux', 'Statistiques & rapports', 'Documentation', 'Realisations', 'Export documents', 'Import en masse', 'Validations en masse'], true)) {
+                    } elseif (in_array($navLabel, ['Contenus', 'Calendrier', 'Importer', 'À valider', 'Matrice de creation', 'Publications', 'Comptes sociaux', 'Statistiques & rapports', 'Aide & documentation', 'Realisations', 'Export documents'], true)) {
                         $navGroup = 'Contenus & livrables';
                     } else {
                         $navGroup = 'Administration';
@@ -310,7 +344,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
                         <span class="sidebar-nav-heading"><?= htmlspecialchars($navGroup) ?></span>
                         <?php $lastNavGroup = $navGroup; ?>
                     <?php endif; ?>
-                    <a href="<?= htmlspecialchars($item['href']) ?>" class="nav-pill nav-pill-icon <?= is_nav_active($currentPath, $item['match']) ? 'active' : '' ?>" data-nav-label="<?= htmlspecialchars($item['label']) ?>" title="<?= htmlspecialchars($item['label']) ?>" aria-label="<?= htmlspecialchars($item['label']) ?>">
+                    <a href="<?= htmlspecialchars($item['href']) ?>" class="nav-pill nav-pill-icon <?= is_nav_active($currentPath, $item['match']) ? 'active' : '' ?>" data-nav-label="<?= htmlspecialchars($item['label']) ?>" title="<?= htmlspecialchars($item['label']) ?>" aria-label="<?= htmlspecialchars($item['label']) ?>" aria-current="<?= is_nav_active($currentPath, $item['match']) ? 'page' : 'false' ?>">
                         <span class="nav-icon"><?= $item['icon'] ?? '' ?></span>
                         <span class="nav-label-text"><?= htmlspecialchars($item['label']) ?></span>
                     </a>
@@ -366,9 +400,9 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
     </main>
 
     <?php if ($currentUser): ?>
-        <nav class="mobile-bottom-nav" aria-label="Navigation mobile">
+        <nav class="mobile-bottom-nav" aria-label="Navigation mobile" style="--mobile-nav-count: <?= count($mobilePrimaryNavItems) + ($mobileHasOverflow ? 1 : 0) ?>">
             <?php foreach ($mobilePrimaryNavItems as $item): ?>
-                <a href="<?= htmlspecialchars($item['href']) ?>" class="mobile-nav-item <?= is_nav_active($currentPath, $item['match']) ? 'active' : '' ?>">
+                <a href="<?= htmlspecialchars($item['href']) ?>" class="mobile-nav-item <?= is_nav_active($currentPath, $item['match']) ? 'active' : '' ?>" aria-current="<?= is_nav_active($currentPath, $item['match']) ? 'page' : 'false' ?>">
                     <span class="mobile-nav-icon"><?= $item['icon'] ?? '' ?></span>
                     <span class="mobile-nav-label"><?= htmlspecialchars($item['label']) ?></span>
                 </a>
@@ -386,7 +420,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
             <div class="mobile-more-sheet" id="mobileNavMoreSheet" hidden>
                 <div class="mobile-more-sheet-inner">
                     <?php foreach ($mobileOverflowNavItems as $item): ?>
-                        <a href="<?= htmlspecialchars($item['href']) ?>" class="mobile-more-link <?= is_nav_active($currentPath, $item['match']) ? 'active' : '' ?>">
+                        <a href="<?= htmlspecialchars($item['href']) ?>" class="mobile-more-link <?= is_nav_active($currentPath, $item['match']) ? 'active' : '' ?>" aria-current="<?= is_nav_active($currentPath, $item['match']) ? 'page' : 'false' ?>">
                             <span class="mobile-nav-icon"><?= $item['icon'] ?? '' ?></span>
                             <span><?= htmlspecialchars($item['label']) ?></span>
                         </a>

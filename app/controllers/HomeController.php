@@ -40,9 +40,12 @@ class HomeController extends Controller {
         }
 
         $this->render('home/index', [
-            'pageTitle' => 'Tableau de bord',
+            'pageTitle' => 'Accueil',
             'stats' => $stats,
             'isScopedDashboard' => $isScopedDashboard,
+            'canViewWorkDetails' => $this->can('calendar.view'),
+            'canTeamWork' => !$isScopedDashboard && $this->can('projects.manage') && $this->can('calendar.view'),
+            'canCreateProject' => $this->can('projects.manage'),
             'overview' => $this->dashboardModel->getOverviewStats($currentUser),
             'projectsByType' => $this->dashboardModel->getProjectsByType($currentUser),
             'currentMonthPlans' => $this->dashboardModel->getCurrentMonthPlans($currentUser, $workingMonth),

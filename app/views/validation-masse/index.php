@@ -12,7 +12,7 @@
     <form method="post" action="<?= htmlspecialchars(route_url('/validation-masse?project_id=' . (int) $projectId . '&month=' . urlencode($month))) ?>" data-bulk-validation-form>
         <input type="hidden" name="bulk_action" value="apply">
         <div class="bulk-selection-toolbar">
-            <label><input type="checkbox" data-select-all> Tout sélectionner</label>
+            <label><input type="checkbox" data-select-all> Tout sélectionner (100 max)</label>
             <span data-selection-count aria-live="polite">0 élément sélectionné</span>
             <button type="button" class="button secondary" data-clear-selection disabled>Effacer la sélection</button>
         </div>

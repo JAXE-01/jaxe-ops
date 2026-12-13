@@ -8,6 +8,15 @@ function home_task_status_label($taskType, $status) {
     return $status;
 }
 ?>
+<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/home-dashboard.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/home-dashboard.css'))) ?>">
+<?php $homeWorkScope = !empty($canTeamWork) ? 'team' : 'personal'; $homeWorkScopeQuery = '&scope=' . $homeWorkScope; ?>
+<section class="page-intro-card dashboard-home-intro">
+    <div>
+        <span class="eyebrow">VUE D’ENSEMBLE</span>
+        <p>Suivez les projets et le travail de votre espace depuis l’accueil.</p>
+    </div>
+    <?php if (!empty($canViewWorkDetails)): ?><a class="button" href="<?= htmlspecialchars(route_url('/mon-travail') . '?bucket=today') ?>">Ouvrir Mon travail</a><?php endif; ?>
+</section>
 <?php if (!empty($isScopedDashboard)): ?>
         <section class="dashboard-dual-row span-2">
             <section class="panel compact-panel tone-info dashboard-half-panel">
@@ -93,16 +102,16 @@ function home_task_status_label($taskType, $status) {
             <strong class="stat-value"><?= htmlspecialchars((string) $overview['projets']) ?></strong>
             <span class="stat-link">Abonnements: <?= htmlspecialchars((string) $overview['abonnements']) ?> · SEA: <?= htmlspecialchars((string) $overview['sea']) ?></span>
         </article>
-        <article class="stat-card" title="Tâches à faire ou en cours sur les projets actifs.">
+        <?php if (!empty($canViewWorkDetails)): ?><a class="stat-card dashboard-stat-link" href="<?= htmlspecialchars(route_url('/mon-travail') . '?bucket=todo' . $homeWorkScopeQuery) ?>" title="Tâches à faire ou en cours sur les projets actifs."><?php else: ?><article class="stat-card" title="Tâches à faire ou en cours sur les projets actifs."><?php endif; ?>
             <span class="stat-label">Taches a faire</span>
             <strong class="stat-value"><?= htmlspecialchars((string) $overview['taches_a_faire']) ?></strong>
             <span class="stat-link">Charge immediate</span>
-        </article>
-        <article class="stat-card warning-card" title="Tâches non terminées dont l’échéance est dépassée, sur les projets actifs.">
+        <?php if (!empty($canViewWorkDetails)): ?></a><?php else: ?></article><?php endif; ?>
+        <?php if (!empty($canViewWorkDetails)): ?><a class="stat-card warning-card dashboard-stat-link" href="<?= htmlspecialchars(route_url('/mon-travail') . '?bucket=overdue' . $homeWorkScopeQuery) ?>" title="Tâches non terminées dont l’échéance est dépassée, sur les projets actifs."><?php else: ?><article class="stat-card warning-card" title="Tâches non terminées dont l’échéance est dépassée, sur les projets actifs."><?php endif; ?>
             <span class="stat-label">Taches en retard</span>
             <strong class="stat-value"><?= htmlspecialchars((string) $overview['taches_en_retard']) ?></strong>
             <span class="stat-link">A traiter en priorite</span>
-        </article>
+        <?php if (!empty($canViewWorkDetails)): ?></a><?php else: ?></article><?php endif; ?>
         <article class="stat-card" title="Clients accessibles dans votre portefeuille.">
             <span class="stat-label">Clients suivis</span>
             <strong class="stat-value"><?= htmlspecialchars((string) $overview['clients']) ?></strong>
@@ -114,7 +123,7 @@ function home_task_status_label($taskType, $status) {
         <section class="panel span-2">
             <div class="panel-head">
                 <h2>Pilotage des projets</h2>
-                <a class="button" href="<?= htmlspecialchars(route_url('/projet/create')) ?>">Nouveau projet</a>
+                <?php if (!empty($canCreateProject)): ?><a class="button" href="<?= htmlspecialchars(route_url('/projet/create')) ?>">Nouveau projet</a><?php endif; ?>
             </div>
             <div class="chips-row">
                 <?php foreach ($projectsByType as $row): ?>

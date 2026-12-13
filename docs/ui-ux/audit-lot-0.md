@@ -1,5 +1,7 @@
 # Audit UI/UX — Lot 0
 
+> **Note de statut (13 décembre 2026) :** ce document conserve les constats de la première passe et de la recette précédente. Plusieurs constats UX ont été corrigés depuis; ne pas les traiter comme l’état actuel. La cartographie courante routes/rôles/actions/permissions/états/tests et ses limites est dans [lot-0-cartographie.md](lot-0-cartographie.md).
+
 Date : 12 décembre 2026
 
 Périmètre : application Jaxe Ops, dépôt local `main` au commit `869f471`.
@@ -156,3 +158,11 @@ Le démarrage guidé porte maintenant sur les étapes essentielles et une seule 
 Le formulaire d’inscription transmet l’acceptation des conditions et de la politique, contrôlée aussi côté serveur. Le formulaire des intégrations API n’injecte plus les secrets déjà enregistrés dans le HTML; laisser le champ vide les conserve, tandis qu’une case permet de les effacer. Le layout fournit un lien d’évitement clavier, les messages flash sont annoncés par lecteur d’écran, le bouton du mot de passe de connexion expose son état, et les pages secondaires ne créent plus de landmarks `<main>` imbriqués.
 
 Syntaxe PHP des fichiers touchés et `git diff --check` vérifiés. Les parcours responsive et par profil restent à contrôler dans un navigateur avec des comptes de recette. L’acceptation n’est pas horodatée en base et le stockage existant des secrets `app_settings` reste à chiffrer dans un chantier séparé.
+
+## Complément de référence locale — 13 décembre 2026
+
+La cartographie page/rôle/action/permission/état/test et l’inventaire des modules sont maintenant regroupés dans [`lot-0-cartographie.md`](lot-0-cartographie.md). En lecture seule, le tableau de bord a été contrôlé à 390 × 844 et le calendrier global à 1440 × 900; les captures sont visibles dans la session de travail mais n’ont pas été enregistrées dans le dépôt. Les résultats sont postérieurs aux modifications UX et ne remplacent pas une baseline « avant ».
+
+Le lien « Accès agences » échoue dans le navigateur local. Le journal Apache montre une exception `Aucune organisation active` dans `AgencyConnectionService` lors de l’ouverture de `AgencyAccessController`. Il faut vérifier la membership/organisation du compte de recette et améliorer l’état d’erreur avant de considérer ce parcours comme validé.
+
+`validation_request_regression_check.php` passe sur SQLite en mémoire avec un transport mail simulé. Les scripts `role_user_journey_check.php`, `access_ui_regression_check.php` et `dashboard_scope_regression_check.php` ont été inspectés, mais n’ont pas atteint leurs assertions : le client PHP CLI ne peut pas joindre MySQL sur `127.0.0.1`. Le lot 0 est donc terminé côté audit et documentation; la recette multi-profil, les captures archivées et le contrôle des permissions en base restent à reprendre après rétablissement d’une base locale de recette et des comptes adaptés.

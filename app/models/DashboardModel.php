@@ -77,6 +77,116 @@ class DashboardModel extends Model {
         $sql="SELECT p.id,p.nom,p.type_projet,p.date_debut,p.date_fin,p.quota_videos_mensuel,p.quota_visuels_mensuel,COUNT(DISTINCT pm.id) AS mois_planifies,COUNT(DISTINCT li.id) AS livrables_generes,SUM(CASE WHEN tp.statut='Terminee' THEN 1 ELSE 0 END) AS taches_terminees,SUM(CASE WHEN tp.statut IN ('A faire','En cours','Bloquee') THEN 1 ELSE 0 END) AS taches_restantes FROM projets p JOIN clients c ON c.id=p.client_id LEFT JOIN plans_mensuels pm ON pm.projet_id=p.id LEFT JOIN livrable_items li ON li.projet_id=p.id LEFT JOIN taches_pipeline tp ON tp.projet_id=p.id WHERE c.entreprise='Galerie PHIL''S' AND ".$scope['sql'].' GROUP BY p.id ORDER BY p.date_fin DESC';
         $stmt=$this->db->prepare($sql);$stmt->execute($scope['params']);return $stmt->fetchAll();
     }
+
+    /**
+     * Personal/team work queue. Team visibility is intentionally restricted to
+     * non-scoped roles; the controller additionally requires projects.manage.
+     */
+    public function getMyWorkData(array $currentUser, string $bucket = 'today', string $sort = 'priority', bool $team = false): array {
+        $team = $team && !UserScope::isScopedOperationalUser($currentUser);
+        $scope = $this->myWorkScope($currentUser, $team);
+        $counts = $this->myWorkCounts($scope);
+        $rows = $this->myWorkRows($scope, $bucket, $sort);
+        return ['tasks' => $rows, 'counts' => $counts, 'scope' => $team ? 'team' : 'personal'];
+    }
+
+    public function getMyWorkUnassignedCount(array $currentUser): int {
+        if (UserScope::isScopedOperationalUser($currentUser)) return 0;
+        $scope = $this->myWorkScope($currentUser, true);
+        return (int) ($this->myWorkCounts($scope)['unassigned'] ?? 0);
+    }
+
+    private function myWorkScope(array $currentUser, bool $team): array {
+        $access = AgencyAccessPolicy::clientSqlScope('c', 'projects', 'my_work');
+        $where = [
+            "COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')",
+            $access['sql'],
+        ];
+        $params = $access['params'];
+        if (UserScope::isScopedOperationalUser($currentUser)) {
+            $types = UserScope::allowedTaskTypes($currentUser);
+            $userId = UserScope::userId($currentUser);
+            if (!$userId || !$types) {
+                $where[] = '1 = 0';
+            } else {
+                $where[] = 'tp.auteur_id = :my_work_author';
+                $params['my_work_author'] = $userId;
+                $typeKeys = [];
+                foreach (array_values($types) as $index => $type) {
+                    $key = 'my_work_type_' . $index;
+                    $typeKeys[] = ':' . $key;
+                    $params[$key] = $type;
+                }
+                $where[] = 'tp.type_tache IN (' . implode(',', $typeKeys) . ')';
+            }
+        } elseif (!$team) {
+            $userId = UserScope::userId($currentUser);
+            if (!$userId) $where[] = '1 = 0';
+            else {
+                $where[] = 'tp.auteur_id = :my_work_author';
+                $params['my_work_author'] = $userId;
+            }
+        }
+        return ['sql' => implode(' AND ', $where), 'params' => $params];
+    }
+
+    private function myWorkCounts(array $scope): array {
+        $sql = "SELECT
+            SUM(CASE WHEN tp.statut IN ('A faire','En cours') AND tp.deadline = CURDATE() THEN 1 ELSE 0 END) AS today,
+            SUM(CASE WHEN tp.statut IN ('A faire','En cours') AND tp.deadline < CURDATE() THEN 1 ELSE 0 END) AS overdue,
+            SUM(CASE WHEN tp.statut IN ('A faire','En cours') AND (tp.deadline > CURDATE() OR tp.deadline IS NULL) THEN 1 ELSE 0 END) AS upcoming,
+            SUM(CASE WHEN tp.statut IN ('A faire','En cours') THEN 1 ELSE 0 END) AS todo,
+            SUM(CASE WHEN tp.statut = 'Terminee' THEN 1 ELSE 0 END) AS done,
+            SUM(CASE WHEN tp.statut = 'Bloquee' THEN 1 ELSE 0 END) AS blocked,
+            SUM(CASE WHEN (tp.statut = 'Annulee' AND tp.type_tache IN ('Brief','Script','Production','Tournage','Montage'))
+                OR EXISTS (SELECT 1 FROM taches_pipeline rejected WHERE rejected.parent_task_id = tp.id AND rejected.validation_decision = 'Non valide') THEN 1 ELSE 0 END) AS corrections,
+            SUM(CASE WHEN tp.type_tache IN ('Validation interne','Validation client') AND tp.statut IN ('A faire','En cours')
+                AND COALESCE(tp.validation_decision,'') NOT IN ('Valide','Non valide','Non requis') THEN 1 ELSE 0 END) AS approvals,
+            SUM(CASE WHEN tp.auteur_id IS NULL AND tp.statut IN ('A faire','En cours') THEN 1 ELSE 0 END) AS unassigned
+            FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id
+            WHERE {$scope['sql']}";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($scope['params']);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        foreach (['today','overdue','upcoming','todo','done','blocked','corrections','approvals','unassigned'] as $key) {
+            $row[$key] = (int) ($row[$key] ?? 0);
+        }
+        return $row;
+    }
+
+    private function myWorkRows(array $scope, string $bucket, string $sort): array {
+        $filters = [
+            'today' => "tp.statut IN ('A faire','En cours') AND tp.deadline=CURDATE()",
+            'overdue' => "tp.statut IN ('A faire','En cours') AND tp.deadline<CURDATE()",
+            'upcoming' => "tp.statut IN ('A faire','En cours') AND (tp.deadline>CURDATE() OR tp.deadline IS NULL)",
+            'todo' => "tp.statut IN ('A faire','En cours')",
+            'done' => "tp.statut='Terminee'",
+            'corrections' => "(tp.statut='Annulee' AND tp.type_tache IN ('Brief','Script','Production','Tournage','Montage')) OR EXISTS (SELECT 1 FROM taches_pipeline rejected WHERE rejected.parent_task_id=tp.id AND rejected.validation_decision='Non valide')",
+            'approvals' => "tp.type_tache IN ('Validation interne','Validation client') AND tp.statut IN ('A faire','En cours') AND COALESCE(tp.validation_decision,'') NOT IN ('Valide','Non valide','Non requis')",
+            'blocked' => "tp.statut='Bloquee'",
+            'unassigned' => "tp.auteur_id IS NULL AND tp.statut IN ('A faire','En cours')",
+        ];
+        if (!isset($filters[$bucket])) $bucket = 'today';
+        $order = $sort === 'deadline'
+            ? "CASE WHEN tp.deadline IS NULL THEN 1 ELSE 0 END, tp.deadline ASC, tp.id ASC"
+            : "CASE WHEN tp.deadline<CURDATE() AND tp.statut IN ('A faire','En cours') THEN 0 WHEN tp.deadline=CURDATE() THEN 1 WHEN tp.statut='En cours' THEN 2 ELSE 3 END, CASE WHEN tp.deadline IS NULL THEN 1 ELSE 0 END, tp.deadline ASC, tp.id ASC";
+        if ($bucket === 'done') $order = "CASE WHEN tp.deadline IS NULL THEN 1 ELSE 0 END, tp.deadline DESC, tp.id DESC";
+        $sql = "SELECT tp.id,tp.titre,tp.type_tache,tp.statut,tp.deadline,tp.validation_decision,tp.auteur_id,
+                    u.nom AS auteur,p.id AS projet_id,p.nom AS projet_nom,c.entreprise,
+                    parent.id AS parent_task_id,parent.titre AS parent_task_title,
+                    (SELECT MAX(rejected.validation_commentaire) FROM taches_pipeline rejected WHERE rejected.parent_task_id=tp.id AND rejected.validation_decision='Non valide') AS correction_commentaire
+                FROM taches_pipeline tp
+                JOIN projets p ON p.id=tp.projet_id
+                JOIN clients c ON c.id=p.client_id
+                LEFT JOIN users u ON u.id=tp.auteur_id
+                LEFT JOIN taches_pipeline parent ON parent.id=tp.parent_task_id
+                WHERE {$scope['sql']} AND ({$filters[$bucket]})
+                ORDER BY {$order} LIMIT 100";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($scope['params']);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     private function getScopedOverviewStats(array $currentUser) {
         $userId = UserScope::userId($currentUser);
         $visibleProjects = $this->getScopedProjectRows($userId, $currentUser);
@@ -103,14 +213,14 @@ class DashboardModel extends Model {
             'projets' => count($projectIds),
             'abonnements' => count($subscriptionProjectIds),
             'sea' => count($seaProjectIds),
-            'taches_en_retard' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut NOT IN ('Terminee', 'Annulee', 'Bloquee') AND tp.deadline < CURDATE()", [], null)),
-            'taches_a_faire' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours')", [], null)),
+            'taches_en_retard' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire','En cours') AND tp.deadline < CURDATE() AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], null)),
+            'taches_a_faire' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours') AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], null)),
             'corrections' => count($this->getTasksToCorrect($userId, $currentUser, null))
         ];
     }
 
     private function getScopedPendingTasks($userId, array $currentUser = null) {
-        return $this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours')", [], 12);
+        return $this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours') AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], 12);
     }
 
     private function getTasksToCorrect($userId, array $currentUser = null, $limit = 10) {

@@ -267,14 +267,14 @@ class ReportingMetricModel extends Model {
         $sql = 'SELECT rm.*, c.nom AS campagne_nom, sp.master_caption AS publication_caption,
             '.ReportPresentation::typeSql().' AS content_type,
             COALESCE(ct.sujet, sp.master_title, "Publication non rattachee") AS publication_titre,
-            DATE((SELECT spt.published_at FROM social_publication_targets spt WHERE spt.id=rm.social_target_id)) AS date_publication,
+            '.$this->publicationDateSql().' AS date_publication,
             COALESCE(NULLIF(rm.url_publication,""),(SELECT link_target.external_post_url FROM social_publication_targets link_target WHERE link_target.id=rm.social_target_id)) AS url_publication,
             (SELECT scl.entreprise FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id JOIN clients scl ON scl.id=sc.client_id WHERE spt.id=rm.social_target_id) AS client_nom,
             (SELECT sc.account_label FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id WHERE spt.id=rm.social_target_id) AS page_nom,
             (SELECT sc.provider FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id WHERE spt.id=rm.social_target_id) AS account_provider,
             (SELECT JSON_UNQUOTE(JSON_EXTRACT(sc.metadata_json,"$.profile_image_url")) FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id WHERE spt.id=rm.social_target_id) AS profile_image_url,
             COALESCE(CAST(rm.contenu_id AS CHAR), CONCAT("social-", rm.social_publication_id), CONCAT("manual-", rm.id)) AS publication_id,
-                DATE_FORMAT(DATE((SELECT ppt.published_at FROM social_publication_targets ppt WHERE ppt.id=rm.social_target_id)), "%Y-%m") AS periode_analysee
+                '.(($filters['date_basis'] ?? 'publication') === 'collection' ? 'DATE_FORMAT(DATE(rm.date_collecte), "%Y-%m")' : 'DATE_FORMAT('.$this->publicationDateSql().', "%Y-%m")').' AS periode_analysee
             FROM reporting_metrics rm
             LEFT JOIN campagnes c ON c.id = rm.campagne_id
             LEFT JOIN contenus ct ON ct.id = rm.contenu_id
@@ -286,6 +286,10 @@ class ReportingMetricModel extends Model {
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function publicationDateSql(string $alias = 'rm'): string {
+        return 'DATE(COALESCE((SELECT spt.published_at FROM social_publication_targets spt WHERE spt.id='.$alias.'.social_target_id), (SELECT MAX(cc.date_publication) FROM calendrier_contenus cc WHERE cc.contenu_id='.$alias.'.contenu_id AND cc.statut="Publie" AND cc.date_publication IS NOT NULL)))';
     }
 
     public function getGrowthSeries(array $filters = []) {
@@ -653,6 +657,12 @@ class ReportingMetricModel extends Model {
             $params['plateforme'] = $plateforme;
         }
 
+        $source = trim((string) ($filters['source'] ?? ''));
+        if (in_array($source, ['api', 'manual'], true)) {
+            $clauses[] = 'rm.source = :metric_source';
+            $params['metric_source'] = $source;
+        }
+
         $clientId=(int)($filters['client_id']??0);
         $contentType=(string)($filters['content_type']??'');
         if(in_array($contentType,['image','video','reel','carousel','link','text','unknown'],true)) {
@@ -663,15 +673,17 @@ class ReportingMetricModel extends Model {
         $connectionId=(int)($filters['connection_id']??0);
         if($connectionId>0){$clauses[]='EXISTS (SELECT 1 FROM social_publication_targets ft WHERE ft.id=rm.social_target_id AND ft.connection_id=:filter_connection)';$params['filter_connection']=$connectionId;}
 
+        $dateBasis = (string) ($filters['date_basis'] ?? 'publication');
+        $dateExpression = $dateBasis === 'collection' ? 'DATE(rm.date_collecte)' : $this->publicationDateSql();
         $from = trim((string) ($filters['from'] ?? ''));
         if ($from !== '') {
-            $clauses[] = 'DATE((SELECT fpt.published_at FROM social_publication_targets fpt WHERE fpt.id=rm.social_target_id)) >= :date_from';
+            $clauses[] = $dateExpression . ' >= :date_from';
             $params['date_from'] = $from;
         }
 
         $to = trim((string) ($filters['to'] ?? ''));
         if ($to !== '') {
-            $clauses[] = 'DATE((SELECT fpt.published_at FROM social_publication_targets fpt WHERE fpt.id=rm.social_target_id)) <= :date_to';
+            $clauses[] = $dateExpression . ' <= :date_to';
             $params['date_to'] = $to;
         }
 
@@ -693,7 +705,7 @@ class ReportingMetricModel extends Model {
     public function getPublicationAggregateReport(array $filters) {
         $params = [];
         $where = $this->buildFiltersWhere($filters, $params);
-        $latestSnapshot = '(rm.social_target_id IS NULL OR rm.id=(SELECT MAX(latest_rm.id) FROM reporting_metrics latest_rm WHERE latest_rm.tenant_id=rm.tenant_id AND latest_rm.social_target_id=rm.social_target_id))';
+        $latestSnapshot = '((rm.social_target_id IS NOT NULL AND rm.id=(SELECT MAX(latest_rm.id) FROM reporting_metrics latest_rm WHERE latest_rm.tenant_id=rm.tenant_id AND latest_rm.social_target_id=rm.social_target_id)) OR (rm.social_target_id IS NULL AND (rm.source<>"manual" OR rm.id=(SELECT MAX(latest_manual.id) FROM reporting_metrics latest_manual WHERE latest_manual.tenant_id=rm.tenant_id AND latest_manual.source="manual" AND latest_manual.plateforme=rm.plateforme AND COALESCE(latest_manual.contenu_id,0)=COALESCE(rm.contenu_id,0) AND COALESCE(latest_manual.campagne_id,0)=COALESCE(rm.campagne_id,0)))))';
         $where .= $where === '' ? 'WHERE '.$latestSnapshot : ' AND '.$latestSnapshot;
 
         // Aggregate aliases cannot be used inside IS NULL at the same SQL level
@@ -703,7 +715,9 @@ class ReportingMetricModel extends Model {
                 COALESCE(ct.sujet, sp.master_title, "Publication non rattachee") AS publication,
                 MAX(sp.master_caption) AS publication_caption,
                 MAX(sp.id) AS social_publication_id,
-                MAX(DATE(spt.published_at)) AS date_publication,
+                MAX('.$this->publicationDateSql().') AS date_publication,
+                rm.source AS source,
+                MAX(rm.date_collecte) AS date_collecte,
                 MAX('.ReportPresentation::typeSql().') AS content_type,
                 COALESCE(scl.entreprise, "Client non rattache") AS client_nom,
                 COALESCE(sc.account_label, "Page non rattachee") AS page_nom,
@@ -729,7 +743,7 @@ class ReportingMetricModel extends Model {
             LEFT JOIN social_connections sc ON sc.id = spt.connection_id
             LEFT JOIN clients scl ON scl.id = sc.client_id
             ' . $where . '
-            GROUP BY rm.contenu_id, rm.social_publication_id, ct.sujet, sp.master_title, scl.entreprise, sc.account_label
+            GROUP BY rm.contenu_id, rm.social_publication_id, ct.sujet, sp.master_title, scl.entreprise, sc.account_label, rm.plateforme, rm.source
             ) AS report_rows
             ORDER BY '.ReportPresentation::sortSql('publication',$filters).', page_nom ASC';
 
@@ -741,12 +755,17 @@ class ReportingMetricModel extends Model {
     public function getMonthlyAggregateReport(array $filters) {
         $params = [];
         $where = $this->buildFiltersWhere($filters, $params, true);
-        $latestSnapshot = '(rm.social_target_id IS NULL OR rm.id=(SELECT MAX(latest_rm.id) FROM reporting_metrics latest_rm WHERE latest_rm.tenant_id=rm.tenant_id AND latest_rm.social_target_id=rm.social_target_id))';
+        $latestSnapshot = '((rm.social_target_id IS NOT NULL AND rm.id=(SELECT MAX(latest_rm.id) FROM reporting_metrics latest_rm WHERE latest_rm.tenant_id=rm.tenant_id AND latest_rm.social_target_id=rm.social_target_id)) OR (rm.social_target_id IS NULL AND (rm.source<>"manual" OR rm.id=(SELECT MAX(latest_manual.id) FROM reporting_metrics latest_manual WHERE latest_manual.tenant_id=rm.tenant_id AND latest_manual.source="manual" AND latest_manual.plateforme=rm.plateforme AND COALESCE(latest_manual.contenu_id,0)=COALESCE(rm.contenu_id,0) AND COALESCE(latest_manual.campagne_id,0)=COALESCE(rm.campagne_id,0)))))';
         $where .= $where === '' ? 'WHERE '.$latestSnapshot : ' AND '.$latestSnapshot;
 
+        $periodExpression = ($filters['date_basis'] ?? 'publication') === 'collection'
+            ? 'DATE_FORMAT(DATE(rm.date_collecte), "%Y-%m")'
+            : 'DATE_FORMAT('.$this->publicationDateSql().', "%Y-%m")';
         $sql = 'SELECT report_rows.* FROM (SELECT
-                DATE_FORMAT(DATE(spt.published_at), "%Y-%m") AS mois,
+                '.$periodExpression.' AS mois,
                 rm.plateforme,
+                rm.source AS source,
+                MAX(rm.date_collecte) AS date_collecte,
                 COALESCE(scl.entreprise, "Client non rattache") AS client_nom,
                 COALESCE(sc.account_label, "Page non rattachee") AS page_nom,
                 MAX(sc.provider) AS account_provider,
@@ -774,7 +793,7 @@ class ReportingMetricModel extends Model {
             LEFT JOIN social_connections sc ON sc.id = spt.connection_id
             LEFT JOIN clients scl ON scl.id = sc.client_id
             ' . $where . '
-            GROUP BY mois, rm.plateforme, scl.entreprise, sc.account_label
+            GROUP BY mois, rm.plateforme, rm.source, scl.entreprise, sc.account_label
             ) AS report_rows
             ORDER BY '.ReportPresentation::sortSql('monthly',$filters).', client_nom ASC, page_nom ASC, plateforme ASC';
 

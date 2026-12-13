@@ -448,10 +448,14 @@ if (!function_exists('cal_global_type_icon')) {
     <div class="panel-head">
         <div>
             <h2>Projets pilotes</h2>
-            <p class="panel-subtitle">Vue directe des projets avec filtres client, mois/periode et taux de completion.</p>
+            <p class="panel-subtitle">Retrouvez un projet par son nom ou celui du client, puis filtrez le mois et son avancement.</p>
         </div>
     </div>
     <form method="get" class="list-toolbar">
+        <label class="field toolbar-field">
+            <span>Rechercher un projet ou un client</span>
+            <input type="search" name="search" value="<?= htmlspecialchars((string) ($filters['search'] ?? '')) ?>" maxlength="120" autocomplete="off">
+        </label>
         <label class="field toolbar-field">
             <span>Client</span>
             <select name="client_id">
@@ -467,7 +471,7 @@ if (!function_exists('cal_global_type_icon')) {
         <label class="field toolbar-field"><span>Completion max %</span><input type="number" name="completion_max" min="0" max="100" step="1" value="<?= htmlspecialchars((string) ($filters['completion_max'] ?? '')) ?>"></label>
         <div class="toolbar-actions">
             <button class="button" type="submit">Filtrer</button>
-            <a class="button secondary" href="<?= htmlspecialchars(route_url('/calendrier')) ?>">Reinitialiser</a>
+            <a class="button secondary" href="<?= htmlspecialchars(route_url('/calendrier') . '?month=' . urlencode((string) ($filters['month'] ?? date('Y-m')))) ?>">Reinitialiser</a>
         </div>
     </form>
     <form method="post" class="calendar-flash-form">

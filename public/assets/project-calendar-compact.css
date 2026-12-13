@@ -1121,3 +1121,144 @@ html {
     top: 48px;
   }
 }
+
+.project-sections-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 6px;
+  overflow-x: auto;
+  border: 1px solid var(--border-default, #dce5f0);
+  border-radius: 12px;
+  background: var(--surface-raised, #fff);
+}
+.project-sections-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height, 44px);
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--text-muted, #5a6f84);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.project-sections-nav a:hover,
+.project-sections-nav a:focus-visible,
+.project-sections-nav a[aria-current="page"] {
+  color: var(--text-primary, #172b45);
+  background: var(--surface-muted, #eef4fa);
+  outline-offset: 2px;
+}
+.content-next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.content-next-step strong { color: var(--text-primary, #172b45); }
+.content-next-step a { font-weight: 700; }
+.content-next-step.is-complete { margin: 10px 0 0; color: var(--text-muted, #5a6f84); }
+@media (max-width: 600px) {
+  .project-sections-nav { position: sticky; top: 56px; z-index: 8; }
+  .content-next-step { align-items: flex-start; flex-direction: column; }
+}
+
+.project-content-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 6px;
+  border: 1px solid var(--border-default, #dce5f0);
+  border-radius: 12px;
+  background: var(--surface-raised, #fff);
+}
+.project-content-view-switch button,
+.project-content-view-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-min-height, 44px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text-secondary, #334e68);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.project-content-view-switch [aria-pressed="true"],
+.project-content-view-switch button:hover,
+.project-content-view-switch button:focus-visible,
+.project-content-view-switch a:hover,
+.project-content-view-switch a:focus-visible {
+  color: var(--accent-strong, #23537a);
+  background: var(--surface-muted, #edf5fb);
+  outline-offset: 2px;
+}
+.project-view-panel[hidden] { display: none !important; }
+.project-kanban {
+  display: grid;
+  grid-auto-columns: minmax(220px, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 12px;
+}
+.project-kanban-column {
+  min-height: 160px;
+  padding: 10px;
+  border: 1px solid var(--border-default, #dce5f0);
+  border-radius: 12px;
+  background: var(--surface-muted, #edf5fb);
+}
+.project-kanban-column h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--text-primary, #172b45);
+  font-size: 14px;
+}
+.project-kanban-column h3 span {
+  display: inline-flex;
+  min-width: 24px;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--surface-raised, #fff);
+  font-size: 12px;
+}
+.project-kanban-column .project-content-card { margin-bottom: 8px; }
+.project-content-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-default, #dce5f0);
+  border-radius: 10px;
+  background: var(--surface-raised, #fff);
+}
+.project-content-card > a:not(.gallery-content-preview) { color: var(--accent-strong, #23537a); text-decoration: none; }
+.project-content-card > span,
+.project-content-card > small { color: var(--text-muted, #5a6f84); }
+.project-deliverable-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+.gallery-content-preview {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-muted, #edf5fb);
+  color: var(--text-muted, #5a6f84);
+  text-decoration: none;
+}
+.gallery-content-preview img { display: block; width: 100%; height: 170px; object-fit: cover; }

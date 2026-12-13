@@ -2,9 +2,11 @@
 $eventsByDate = is_array($eventsByDate ?? null) ? $eventsByDate : [];
 $itemsByDate = is_array($itemsByDate ?? null) ? $itemsByDate : [];
 $canManageCalendar = !empty($canManageCalendar);
+$availableMonths = (array) ($availableMonths ?? []);
+$requestedCalendarView = in_array((string) ($_GET['view'] ?? ''), ['month', 'week', 'list'], true) ? (string) $_GET['view'] : 'month';
 $projectBoardUrl = (string) ($projectBoardUrl ?? route_url('/calendrier'));
 $publicationCalendarAction = route_url('/calendrier/publicationCalendar/' . (int) ($project['id'] ?? 0))
-    . (!empty($plan['periode_mois']) ? '?month=' . urlencode((string) $plan['periode_mois']) : '');
+    . '?' . http_build_query(['month' => substr((string) ($plan['periode_mois'] ?? ''), 0, 7), 'view' => $requestedCalendarView] + ($requestedCalendarView === 'week' && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['week_start'] ?? '')) ? ['week_start' => (string) $_GET['week_start']] : []));
 
 $monthStart = new DateTime(date('Y-m-01', strtotime((string) ($plan['periode_mois'] ?? date('Y-m-01')))));
 $monthEnd = new DateTime(date('Y-m-t', strtotime((string) ($plan['periode_mois'] ?? date('Y-m-01')))));
@@ -12,6 +14,28 @@ $calendarStart = clone $monthStart;
 $calendarStart->modify('monday this week');
 $calendarEnd = clone $monthEnd;
 $calendarEnd->modify('sunday this week');
+$monthGridStart = clone $calendarStart;
+$monthGridEnd = clone $calendarEnd;
+$calendarView = $requestedCalendarView;
+$weekStart = clone $calendarStart;
+$requestedWeek = DateTime::createFromFormat('!Y-m-d', (string) ($_GET['week_start'] ?? ''));
+if ($requestedWeek && $requestedWeek->format('Y-m-d') >= $monthGridStart->format('Y-m-d') && $requestedWeek->format('Y-m-d') <= $monthGridEnd->format('Y-m-d')) {
+    $weekStart = clone $requestedWeek;
+    $weekStart->modify('monday this week');
+}
+if ($calendarView === 'week') {
+    $calendarStart = clone $weekStart;
+    $calendarEnd = (clone $calendarStart)->modify('+6 days');
+}
+$monthQuery = $monthStart->format('Y-m');
+$monthValues = array_values(array_map(static fn($month) => substr((string) ($month['value'] ?? ''), 0, 7), $availableMonths));
+$monthIndex = array_search($monthQuery, $monthValues, true);
+$previousMonthUrl = $monthIndex !== false && $monthIndex > 0 ? route_url('/calendrier/publicationCalendar/' . (int) ($project['id'] ?? 0)) . '?' . http_build_query(['month' => $monthValues[$monthIndex - 1], 'view' => $calendarView]) : '';
+$nextMonthUrl = $monthIndex !== false && $monthIndex < count($monthValues) - 1 ? route_url('/calendrier/publicationCalendar/' . (int) ($project['id'] ?? 0)) . '?' . http_build_query(['month' => $monthValues[$monthIndex + 1], 'view' => $calendarView]) : '';
+$weekPrevious = (clone $weekStart)->modify('-7 days');
+$weekNext = (clone $weekStart)->modify('+7 days');
+$weekPreviousUrl = route_url('/calendrier/publicationCalendar/' . (int) ($project['id'] ?? 0)) . '?' . http_build_query(['month' => $monthQuery, 'view' => 'week', 'week_start' => $weekPrevious->format('Y-m-d')]);
+$weekNextUrl = route_url('/calendrier/publicationCalendar/' . (int) ($project['id'] ?? 0)) . '?' . http_build_query(['month' => $monthQuery, 'view' => 'week', 'week_start' => $weekNext->format('Y-m-d')]);
 
 $weekdayLabels = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
@@ -25,29 +49,51 @@ function publication_board_row_url($baseUrl, $deliverableId) {
     <div class="panel-head">
         <div>
             <h2>Calendrier publication · <?= htmlspecialchars((string) ($project['nom'] ?? 'Projet')) ?></h2>
-            <p class="panel-subtitle">Mois: <?= htmlspecialchars(date('F Y', strtotime((string) ($plan['periode_mois'] ?? date('Y-m-01'))))) ?></p>
+            <p class="panel-subtitle">Mois de travail : <?= htmlspecialchars(date('F Y', strtotime((string) ($plan['periode_mois'] ?? date('Y-m-01'))))) ?>. Les contenus publiés indiquent aussi leur date réelle.</p>
         </div>
         <a class="button secondary" href="<?= htmlspecialchars((string) ($returnTo ?? route_url('/calendrier'))) ?>">Retour au projet</a>
     </div>
 
-    <div class="publication-weekdays">
+    <nav class="publication-calendar-controls" aria-label="Affichage du calendrier">
+        <div class="publication-calendar-views" role="group" aria-label="Choisir une vue">
+            <?php foreach (['month' => 'Mois', 'week' => 'Semaine', 'list' => 'Liste'] as $viewKey => $viewLabel): ?>
+                <?php $viewQuery = ['month' => $monthQuery, 'view' => $viewKey]; if ($viewKey === 'week') $viewQuery['week_start'] = $weekStart->format('Y-m-d'); ?>
+                <a class="button <?= $calendarView === $viewKey ? 'primary' : 'secondary' ?>" href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . (int) ($project['id'] ?? 0)) . '?' . http_build_query($viewQuery)) ?>" <?= $calendarView === $viewKey ? 'aria-current="page"' : '' ?>><?= htmlspecialchars($viewLabel) ?></a>
+            <?php endforeach; ?>
+        </div>
+        <div class="publication-calendar-views">
+            <?php if ($calendarView === 'week' && $weekStart > $monthGridStart): ?><a class="button secondary" href="<?= htmlspecialchars($weekPreviousUrl) ?>" aria-label="Semaine précédente">← Semaine</a><?php endif; ?>
+            <?php if ($calendarView === 'week' && (clone $weekStart)->modify('+6 days') < $monthGridEnd): ?><a class="button secondary" href="<?= htmlspecialchars($weekNextUrl) ?>" aria-label="Semaine suivante">Semaine →</a><?php endif; ?>
+            <?php if ($previousMonthUrl !== ''): ?><a class="button secondary" href="<?= htmlspecialchars($previousMonthUrl) ?>" aria-label="Mois précédent">← Mois</a><?php endif; ?><?php if ($nextMonthUrl !== ''): ?><a class="button secondary" href="<?= htmlspecialchars($nextMonthUrl) ?>" aria-label="Mois suivant">Mois →</a><?php endif; ?>
+        </div>
+    </nav>
+
+    <div class="publication-calendar-filters">
+        <label class="field"><span>Type de contenu</span><select data-publication-filter="type"><option value="">Tous les types</option><?php foreach (['Visuel', 'Video'] as $type): ?><option value="<?= htmlspecialchars($type) ?>"><?= htmlspecialchars($type === 'Video' ? 'Vidéo' : $type) ?></option><?php endforeach; ?></select></label>
+        <label class="field"><span>Réseau</span><select data-publication-filter="channel"><option value="">Tous les réseaux</option><?php $channels = []; foreach ($itemsByDate as $datedItems) foreach ((array) $datedItems as $datedItem) $channels[(string) ($datedItem['canal'] ?? 'Non défini')] = true; ksort($channels); foreach (array_keys($channels) as $channel): ?><option value="<?= htmlspecialchars($channel) ?>"><?= htmlspecialchars($channel) ?></option><?php endforeach; ?></select></label>
+    </div>
+
+    <?php if ($calendarView !== 'list'): ?><div class="publication-weekdays">
         <?php foreach ($weekdayLabels as $weekday): ?>
             <div><?= htmlspecialchars($weekday) ?></div>
         <?php endforeach; ?>
     </div>
 
-    <div class="publication-month-grid">
+    <div class="publication-month-grid<?= $calendarView === 'week' ? ' is-week-view' : '' ?>">
         <?php
         $cursor = clone $calendarStart;
         while ($cursor <= $calendarEnd):
             $dateKey = $cursor->format('Y-m-d');
             $event = $eventsByDate[$dateKey] ?? null;
             $inCurrentMonth = $cursor->format('Y-m') === $monthStart->format('Y-m');
+            $dayItems = (array) ($itemsByDate[$dateKey] ?? []);
+            $dayTypes = array_values(array_unique(array_map(static fn($item) => (string) ($item['type_livrable'] ?? ''), $dayItems)));
+            $dayChannels = array_values(array_unique(array_map(static fn($item) => (string) ($item['canal'] ?? ''), $dayItems)));
         ?>
-            <button type="button" class="publication-day-card<?= $inCurrentMonth ? '' : ' is-outside-month' ?>" data-day-open="<?= htmlspecialchars($dateKey) ?>">
+            <button type="button" class="publication-day-card<?= $inCurrentMonth ? '' : ' is-outside-month' ?>" data-day-open="<?= htmlspecialchars($dateKey) ?>" data-items="<?= htmlspecialchars((string) json_encode(array_map(static fn($item) => ['type' => (string) ($item['type_livrable'] ?? ''), 'channel' => (string) ($item['canal'] ?? '')], $dayItems), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
                 <span class="detail-label"><?= htmlspecialchars($cursor->format('d/m/Y')) ?></span>
                 <?php if ($event): ?>
-                    <span class="status-badge status-en-cours"><?= htmlspecialchars((string) ($event['total'] ?? 0)) ?> contenu(x)</span>
+                    <span class="status-badge status-en-cours" data-day-count><?= htmlspecialchars((string) ($event['total'] ?? 0)) ?> contenu(x)</span>
                     <span class="chips-row">
                         <?php foreach (($event['channels'] ?? []) as $channel => $count): ?>
                             <span class="chip"><?= htmlspecialchars((string) $channel) ?> · <?= htmlspecialchars((string) $count) ?></span>
@@ -62,6 +108,21 @@ function publication_board_row_url($baseUrl, $deliverableId) {
         endwhile;
         ?>
     </div>
+    <?php else: ?>
+    <div class="publication-calendar-list" data-publication-list>
+        <?php foreach ($itemsByDate as $dateKey => $dayItems): ?>
+            <?php if (!$dayItems) continue; ?>
+            <section class="publication-calendar-list-day"><h3><?= htmlspecialchars(date('l d/m/Y', strtotime((string) $dateKey))) ?></h3><div class="file-list">
+                <?php foreach ($dayItems as $item): ?><article class="detail-card" data-publication-item data-type="<?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?>" data-channel="<?= htmlspecialchars((string) ($item['canal'] ?? '')) ?>">
+                    <span class="detail-label"><?= htmlspecialchars((string) ($item['type_livrable'] ?? 'Contenu')) ?> · <?= htmlspecialchars((string) ($item['canal'] ?? 'Canal')) ?></span><div class="detail-value"><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></div>
+                    <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date programmée : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
+                    <a class="button secondary" href="<?= htmlspecialchars(publication_board_row_url($projectBoardUrl, (int) ($item['deliverable_id'] ?? 0))) ?>">Ouvrir le contenu</a>
+                </article><?php endforeach; ?>
+            </div></section>
+        <?php endforeach; ?>
+        <?php if (!$itemsByDate): ?><p class="empty-state">Aucun contenu planifié pour ce mois.</p><?php endif; ?>
+    </div>
+    <?php endif; ?>
 </section>
 
 <div id="publication-day-modal" class="publication-day-modal" hidden>
@@ -99,6 +160,7 @@ while ($cursor <= $calendarEnd):
                         <article class="detail-card">
                             <span class="detail-label"><?= htmlspecialchars((string) ($item['type_livrable'] ?? 'Contenu')) ?> · <?= htmlspecialchars((string) ($item['canal'] ?? 'Canal')) ?></span>
                             <div class="detail-value"><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></div>
+                            <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date programmée : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
                             <div class="chips-row">
                                 <a class="button secondary" href="<?= htmlspecialchars(publication_board_row_url($projectBoardUrl, (int) ($item['deliverable_id'] ?? 0))) ?>">Voir dans le calendrier principal</a>
                             </div>
@@ -125,6 +187,12 @@ endwhile;
 ?>
 
 <style>
+.publication-calendar-controls,.publication-calendar-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.publication-calendar-controls{margin:0 0 12px}.publication-calendar-views{justify-content:flex-start}
+.publication-calendar-filters{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}.publication-calendar-filters .field{min-width:min(220px,100%)}
+.publication-calendar-list{display:grid;gap:14px}.publication-calendar-list-day h3{margin:0 0 8px}.publication-calendar-list .file-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.publication-calendar-list .detail-card{display:grid;gap:8px}
+.publication-month-grid.is-week-view{grid-template-rows:auto}.publication-month-grid.is-week-view .publication-day-card{min-height:200px}
+.publication-day-card[hidden],[data-publication-item][hidden],.publication-calendar-list-day[hidden]{display:none!important}
 .publication-weekdays {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -209,6 +277,7 @@ endwhile;
     cursor: pointer;
     color: var(--muted);
 }
+@media(max-width:760px){.publication-calendar-controls{align-items:stretch}.publication-calendar-controls>.publication-calendar-views{width:100%}.publication-calendar-views .button{flex:1 1 auto;min-height:44px;text-align:center}.publication-calendar-filters .field{flex:1 1 100%}.publication-month-grid.is-week-view .publication-day-card{min-height:140px}}
 </style>
 
 <script>
@@ -250,6 +319,27 @@ endwhile;
         if (event.target.closest('[data-day-close="1"]')) {
             closeModal();
         }
+    });
+
+    document.querySelectorAll('[data-publication-filter]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            var typeFilter = document.querySelector('[data-publication-filter="type"]')?.value || '';
+            var channelFilter = document.querySelector('[data-publication-filter="channel"]')?.value || '';
+            document.querySelectorAll('[data-day-open]').forEach(function (day) {
+                var pairs = [];
+                try { pairs = JSON.parse(day.getAttribute('data-items') || '[]'); } catch (e) { pairs = []; }
+                var matched = pairs.filter(function (item) { return (!typeFilter || item.type === typeFilter) && (!channelFilter || item.channel === channelFilter); });
+                day.hidden = !!(typeFilter || channelFilter) && matched.length === 0;
+                var count = day.querySelector('[data-day-count]');
+                if (count) count.textContent = matched.length + ' contenu(x)';
+            });
+            document.querySelectorAll('[data-publication-item]').forEach(function (item) {
+                item.hidden = !!((typeFilter && item.getAttribute('data-type') !== typeFilter) || (channelFilter && item.getAttribute('data-channel') !== channelFilter));
+            });
+            document.querySelectorAll('.publication-calendar-list-day').forEach(function (day) {
+                day.hidden = !day.querySelector('[data-publication-item]:not([hidden])');
+            });
+        });
     });
 
     document.addEventListener('keydown', function (event) {

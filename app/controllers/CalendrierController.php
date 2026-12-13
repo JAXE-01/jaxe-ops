@@ -117,6 +117,7 @@ class CalendrierController extends Controller {
             $decision = (string) ($_POST['decision'] ?? '');
             $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['task_ids'] ?? [])))));
             if (!in_array($decision, ['Valide', 'Non valide'], true) || !$ids) $message = 'Choisissez au moins une validation et une décision.';
+            elseif (count($ids) > 100) $message = 'Une décision groupée est limitée à 100 éléments. Réduisez votre sélection puis réessayez.';
             else {
                 $db = Database::getConnection(); $db->beginTransaction();
                 try {
@@ -125,12 +126,16 @@ class CalendrierController extends Controller {
                         $task = $this->calendrierModel->getTaskWorkspace($id, $user);
                         if (!$task || !isset($pending[$id]) || (int) ($task['plan_mensuel_id'] ?? 0) !== (int) ($calendar['plans'][0]['id'] ?? 0)) throw new RuntimeException('Une tâche sélectionnée est inaccessible ou n’est plus en attente. Rechargez la page.');
                         $this->assertWorkspaceCapability($task, 'validation', true);
+                        if (!in_array((string) ($task['statut'] ?? ''), ['A faire', 'En cours'], true)) {
+                            throw new RuntimeException('Aucune décision appliquée : la tâche « ' . (string) ($task['titre'] ?? ('#' . $id)) . ' » a déjà changé d’état. Toute la sélection a été annulée.');
+                        }
                         $status = $decision === 'Valide' ? 'Terminee' : 'En cours';
                         $comment = trim((string) ($_POST['comment'] ?? ''));
                         if (($pending[$id]['approval_kind'] ?? '') === 'brief') {
                             if (!$this->canManageBoardActions($user)) throw new RuntimeException('Seuls un manager ou un responsable d’équipe peut valider un brief.');
                             $deliverable = $this->calendrierModel->getDeliverableWorkspace((int) ($task['livrable_item_id'] ?? 0), $user);
                             if (!$deliverable || !ValidationPolicy::briefRequires($db, (int) $task['projet_id'], (int) $task['livrable_item_id'])) throw new RuntimeException('Ce brief ne nécessite plus de validation. Rechargez la page.');
+                            if ((string) ($deliverable['brief']['statut'] ?? '') !== 'En attente de validation') throw new RuntimeException('Aucune décision appliquée : le brief « ' . (string) ($deliverable['titre'] ?? $task['titre'] ?? ('#' . $id)) . ' » a déjà changé d’état. Toute la sélection a été annulée.');
                             $this->calendrierModel->updateBriefStatusByDeliverable((int) $task['livrable_item_id'], $decision === 'Valide' ? 'Valide' : 'En cours');
                         }
                         if ($decision === 'Valide') $this->validateFinalApprovalRequirements($task, $status, $decision);
@@ -178,6 +183,7 @@ class CalendrierController extends Controller {
         }
         $filters = [
             'client_id' => trim((string) ($_GET['client_id'] ?? '')),
+            'search' => substr(trim((string) ($_GET['search'] ?? '')), 0, 120),
             'from' => trim((string) ($_GET['from'] ?? '')),
             'to' => trim((string) ($_GET['to'] ?? '')),
             'completion_min' => trim((string) ($_GET['completion_min'] ?? '')),
@@ -362,6 +368,8 @@ class CalendrierController extends Controller {
         $viewData = [
             'pageTitle' => 'Calendrier projet',
             'calendar' => $calendar,
+            'canViewStrategy' => $this->can('content.view'),
+            'canViewProjectResults' => $this->can('reporting.view'),
             'showAllPipelineStages' => !UserScope::isScopedOperationalUser($currentUser),
             'selectedPlanId' => $selectedPlanId,
             'readyDeliverablesForPublicValidation' => $readyDeliverablesForPublicValidation,
@@ -404,7 +412,11 @@ class CalendrierController extends Controller {
         }
 
         $plan = $calendar['plans'][0];
-        $currentViewUrl = route_url('/calendrier/publicationCalendar/' . $projectId) . (!empty($plan['periode_mois']) ? '?month=' . urlencode((string) $plan['periode_mois']) : '');
+        $viewState = in_array((string) ($_GET['view'] ?? ''), ['month', 'week', 'list'], true) ? (string) $_GET['view'] : 'month';
+        $viewQuery = ['month' => substr((string) ($plan['periode_mois'] ?? ''), 0, 7), 'view' => $viewState];
+        $weekState = (string) ($_GET['week_start'] ?? '');
+        if ($viewState === 'week' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekState)) $viewQuery['week_start'] = $weekState;
+        $currentViewUrl = route_url('/calendrier/publicationCalendar/' . $projectId) . '?' . http_build_query($viewQuery);
 
         if ($this->isPost() && (string) ($_POST['manager_action'] ?? '') === 'move_publication_date') {
             $this->requirePermission('calendar.view');
@@ -480,6 +492,7 @@ class CalendrierController extends Controller {
             'canManageCalendar' => $this->can('calendar.view'),
             'projectBoardUrl' => route_url('/calendrier/projet/' . $projectId) . (!empty($plan['periode_mois']) ? '?month=' . urlencode((string) $plan['periode_mois']) : ''),
             'returnTo' => route_url('/calendrier/projet/' . $projectId) . (!empty($plan['periode_mois']) ? '?month=' . urlencode((string) $plan['periode_mois']) : ''),
+            'availableMonths' => (array) ($calendar['availableMonths'] ?? []),
         ]);
     }
 
@@ -537,6 +550,10 @@ class CalendrierController extends Controller {
 
         $this->assertWorkspaceCapability($workspace,'content',$this->isPost());
         $returnTo = $this->resolveCalendarReturn($workspace['projet_id'], $workspace['periode_mois'] ?? null);
+        $returnView = (string) ($_GET['view'] ?? '');
+        if (in_array($returnView, ['list', 'kanban', 'gallery'], true)) {
+            $returnTo .= (strpos($returnTo, '?') === false ? '?' : '&') . 'view=' . rawurlencode($returnView);
+        }
         if (isset($_GET['editorial_file']) || isset($_POST['editorial_action'])) {
             try {
                 $this->transferEditorialFile($workspace, $currentUser ?? []);

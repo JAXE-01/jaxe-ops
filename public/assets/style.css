@@ -19,6 +19,25 @@
     --warning: #8a5a1f;
     --shadow: 0 24px 60px rgba(28, 63, 99, 0.12);
     --shadow-soft: 0 12px 30px rgba(28, 63, 99, 0.08);
+    /* Tokens sémantiques communs : aliases compatibles avec la palette existante. */
+    --surface-canvas: #f7f9fc;
+    --surface-raised: #ffffff;
+    --surface-muted: var(--blue-surface);
+    --text-primary: var(--ink);
+    --text-secondary: var(--ink-soft);
+    --text-muted: var(--muted);
+    --border-default: var(--line);
+    --border-strong: var(--line-strong);
+    --state-info: var(--accent);
+    --state-success: var(--success);
+    --state-warning: var(--warning);
+    --state-danger: var(--danger);
+    --focus-color: #0284c7;
+    --focus-ring: 2px solid var(--focus-color);
+    --focus-offset: 2px;
+    --control-min-height: 44px;
+    --radius-control: 12px;
+    --radius-card: 18px;
 }
 
 * {
@@ -1327,7 +1346,7 @@ td {
     padding: 11px 16px;
     border-radius: 999px;
     border: 1px solid transparent;
-    background: linear-gradient(180deg, #4b83b2 0%, var(--accent-strong) 100%);
+    background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
     color: #f8fbff;
     text-decoration: none;
     cursor: pointer;
@@ -2287,7 +2306,7 @@ textarea {
     right: 14px;
     bottom: max(14px, env(safe-area-inset-bottom));
     display: none;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--mobile-nav-count, 5), minmax(0, 1fr));
     gap: 6px;
     padding: 10px;
     border-radius: 24px;
@@ -2894,8 +2913,8 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-    outline: 2px solid #0284c7;
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
 }
 
 .skip-link { position:fixed; top:-80px; left:12px; z-index:100000; padding:11px 16px; border:2px solid #174a73; border-radius:9px; background:#fff; color:#163c5d; font-weight:800; box-shadow:0 8px 24px rgba(13,37,61,.2); }

@@ -10,7 +10,10 @@ $calendarStatsByPlan = is_array($calendarStatsByPlan ?? null) ? $calendarStatsBy
 $showAllPipelineStages = !empty($showAllPipelineStages);
 $previousCalendarUrl = isset($previousCalendarUrl) ? (string) $previousCalendarUrl : '';
 $nextCalendarUrl = isset($nextCalendarUrl) ? (string) $nextCalendarUrl : '';
-$currentReturn = route_url('/calendrier/projet/' . $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '');
+$currentReturn = route_url('/calendrier/projet/' . $project['id']) . '?' . http_build_query(array_filter([
+    'month' => $selectedMonth,
+    'view' => in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : null,
+], static function ($value) { return $value !== null && $value !== ''; }));
 
 function calendrier_stage_columns($type) {
     if ($type === 'Video') {
@@ -70,7 +73,8 @@ function calendrier_task_status_label(array $task) {
     return $status;
 }
 ?>
-<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/project-calendar-compact.css')) ?>"><section class="panel project-calendar-toolbar">
+<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/project-calendar-compact.css')) ?>">
+<section class="panel project-calendar-toolbar" id="project-overview">
     <div class="panel-head">
         <div>
             <h2><?= htmlspecialchars($project['entreprise']) ?> · <?= htmlspecialchars($project['nom']) ?></h2>
@@ -92,6 +96,7 @@ function calendrier_task_status_label(array $task) {
     </div>
     <details class="project-month-options"><summary title="Choisir parmi les mois du projet">Mois du projet</summary><?php if (!empty($availableMonths)): ?>
         <form method="get" action="<?= htmlspecialchars(route_url('/calendrier/projet/' . $project['id'])) ?>" class="list-toolbar" data-calendar-async-form>
+            <input type="hidden" name="view" value="<?= htmlspecialchars(in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : 'list') ?>" data-project-view-state>
             <label class="field toolbar-field">
                 <span>Mois</span>
                 <select name="month">
@@ -109,6 +114,15 @@ function calendrier_task_status_label(array $task) {
     <?php endif; ?></details>
 </section>
 
+<nav class="project-sections-nav" aria-label="Sections du projet">
+    <a href="#project-overview">Vue d’ensemble</a>
+    <?php if (!empty($canViewStrategy)): ?><a href="<?= htmlspecialchars(route_url('/matrix') . '?client_id=' . (int) $project['client_id'] . '&project_id=' . (int) $project['id'] . '&month=' . urlencode(substr((string) ($selectedMonth ?? ''), 0, 7))) ?>">Stratégie</a><?php endif; ?>
+    <a href="#project-contents">Contenus</a>
+    <a href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . (int) $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '')) ?>">Calendrier</a>
+    <?php if (!empty($canViewProjectResults)): ?><a href="<?= htmlspecialchars(route_url('/reporting-metric') . '?project_id=' . (int) $project['id']) ?>">Résultats</a><?php endif; ?>
+</nav>
+
+<div id="project-contents"></div>
 <div id="project-calendar-board" data-calendar-board>
     <?php require __DIR__ . '/projet_board.php'; ?>
 </div>

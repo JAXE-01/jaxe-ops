@@ -9,6 +9,7 @@
     var review = form.querySelector('[data-selection-review]');
     var decision = form.querySelector('[name="decision"]');
     var submit = form.querySelector('[data-bulk-submit]');
+    var selectionLimit = 100;
 
     function sync() {
         var selected = items.filter(function (item) { return item.checked; });
@@ -18,6 +19,7 @@
             selectAll.checked = number > 0 && number === items.length;
             selectAll.indeterminate = number > 0 && number < items.length;
         }
+        items.forEach(function (item) { item.disabled = number >= selectionLimit && !item.checked; });
         if (clearButton) clearButton.disabled = number === 0;
         if (submit) submit.disabled = number === 0 || !decision || !decision.value;
         if (!review) return;
@@ -34,6 +36,9 @@
         var outcome = document.createElement('p');
         outcome.textContent = (decision && decision.value === 'Valide' ? 'Valider ' : decision && decision.value === 'Non valide' ? 'Demander une correction pour ' : 'Décision à choisir pour ') + number + ' élément' + (number > 1 ? 's' : '') + '.';
         review.appendChild(outcome);
+        var limit = document.createElement('p');
+        limit.textContent = 'Maximum ' + selectionLimit + ' éléments par décision. La sélection entière est annulée si un élément a changé d’état ou n’est plus accessible.';
+        review.appendChild(limit);
         var list = document.createElement('ul');
         selected.forEach(function (item) {
             var row = document.createElement('li');
@@ -44,7 +49,7 @@
     }
 
     if (selectAll) selectAll.addEventListener('change', function () {
-        items.forEach(function (item) { item.checked = selectAll.checked; });
+        items.forEach(function (item, index) { item.checked = selectAll.checked && index < selectionLimit; });
         sync();
     });
     items.forEach(function (item) { item.addEventListener('change', sync); });
@@ -54,7 +59,7 @@
     });
     if (decision) decision.addEventListener('change', sync);
     form.addEventListener('submit', function (event) {
-        if (!items.some(function (item) { return item.checked; }) || !decision || !decision.value) {
+        if (!items.some(function (item) { return item.checked; }) || items.filter(function (item) { return item.checked; }).length > selectionLimit || !decision || !decision.value) {
             event.preventDefault();
             sync();
         }

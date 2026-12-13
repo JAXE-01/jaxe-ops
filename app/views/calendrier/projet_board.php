@@ -11,7 +11,11 @@ $boardReassignmentOptions = is_array($boardReassignmentOptions ?? null) ? $board
 $boardCanManageAsCC = !empty($boardCanManageAsCC);
 $boardCurrentUserId = (int) ($boardCurrentUserId ?? 0);
 $focusedDeliverableId = (int) ($_GET['focus_deliverable'] ?? 0);
-$currentReturn = route_url('/calendrier/projet/' . $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '');
+$activeContentView = in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : 'list';
+$currentReturn = route_url('/calendrier/projet/' . $project['id']) . '?' . http_build_query(array_filter([
+    'month' => $selectedMonth,
+    'view' => in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : null,
+], static function ($value) { return $value !== null && $value !== ''; }));
 
 if (!function_exists('calendrier_stage_columns')) {
     function calendrier_stage_columns($type) {
@@ -280,6 +284,13 @@ if (!function_exists('calendrier_can_manage_deliverable_date')) {
 
         </details>
         <?php $deliverableGroups = calendrier_group_deliverables($plan['deliverables']); ?>
+        <div class="project-content-view-switch" role="group" aria-label="Affichage des contenus">
+            <button type="button" data-project-view="list" aria-pressed="<?= $activeContentView === 'list' ? 'true' : 'false' ?>">Liste</button>
+            <button type="button" data-project-view="kanban" aria-pressed="<?= $activeContentView === 'kanban' ? 'true' : 'false' ?>">Kanban</button>
+            <button type="button" data-project-view="gallery" aria-pressed="<?= $activeContentView === 'gallery' ? 'true' : 'false' ?>">Galerie</button>
+            <a href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . (int) $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '')) ?>">Calendrier</a>
+        </div>
+        <div class="project-view-panel" data-project-view-panel="list" <?= $activeContentView !== 'list' ? 'hidden' : '' ?>>
         <?php foreach ($deliverableGroups as $deliverableType => $deliverables): ?>
             <?php $visibleStageColumns = calendrier_visible_stage_columns($deliverableType, $deliverables, $showAllPipelineStages);
 if ($deliverableType === 'Video') {
@@ -470,6 +481,60 @@ if ($deliverableType === 'Video') {
                 </div>
             </div>
         <?php endforeach; ?>
+        </div>
+
+        <?php
+        $viewDeliverables = (array) ($plan['deliverables'] ?? []);
+        $kanbanStages = ['À démarrer' => [], 'Brief / script' => [], 'Production' => [], 'Validation' => [], 'Publication' => [], 'Corrections' => [], 'Terminé' => []];
+        foreach ($viewDeliverables as $viewDeliverable) {
+            $nextTask = null;
+            foreach ((array) ($viewDeliverable['tasks'] ?? []) as $viewTask) {
+                if ((string) ($viewTask['statut'] ?? '') !== 'Terminee') { $nextTask = $viewTask; break; }
+            }
+            if (!$nextTask) { $column = 'Terminé'; }
+            elseif ((string) ($nextTask['statut'] ?? '') === 'Annulee') { $column = 'Corrections'; }
+            else {
+                $nextType = (string) ($nextTask['type_tache'] ?? '');
+                if (in_array($nextType, ['Brief', 'Script', 'Calendrier'], true)) $column = 'Brief / script';
+                elseif (in_array($nextType, ['Production', 'Tournage', 'Montage'], true)) $column = 'Production';
+                elseif (in_array($nextType, ['Validation interne', 'Validation client'], true)) $column = 'Validation';
+                elseif (in_array($nextType, ['Publication', 'Collecte KPI'], true)) $column = 'Publication';
+                else $column = 'À démarrer';
+            }
+            $kanbanStages[$column][] = ['deliverable' => $viewDeliverable, 'next_task' => $nextTask];
+        }
+        ?>
+        <section class="project-view-panel project-kanban" data-project-view-panel="kanban" aria-label="Contenus par étape" <?= $activeContentView !== 'kanban' ? 'hidden' : '' ?>>
+            <?php foreach ($kanbanStages as $column => $cards): ?>
+                <section class="project-kanban-column"><h3><?= htmlspecialchars($column) ?><span><?= count($cards) ?></span></h3>
+                    <?php foreach ($cards as $card): $item = $card['deliverable']; $nextTask = $card['next_task']; ?>
+                        <article class="project-content-card"><a href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id'])) ?>"><strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong></a>
+                            <span><?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?><?= !empty($item['sous_type']) ? ' · ' . htmlspecialchars((string) $item['sous_type']) : '' ?> · <?= htmlspecialchars((string) ($item['date_prevue'] ?? 'Date à définir')) ?></span>
+                            <small>Statut contenu : <?= htmlspecialchars((string) ($item['statut'] ?? 'Planifié')) ?></small>
+                            <?php if ($nextTask): ?><small><?= (string) ($nextTask['statut'] ?? '') === 'Bloquee' ? 'Bloqué · ' : ((string) ($nextTask['statut'] ?? '') === 'Annulee' ? 'Correction demandée · ' : '') ?><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?> · <?= htmlspecialchars((string) ($nextTask['auteur_nom'] ?? 'Non assigné')) ?><?= !empty($nextTask['deadline']) ? ' · ' . htmlspecialchars((string) $nextTask['deadline']) : '' ?></small><?php else: ?><small>Workflow terminé</small><?php endif; ?>
+                        </article>
+                    <?php endforeach; ?>
+                    <?php if (!$cards): ?><p class="mini-text">Aucun contenu</p><?php endif; ?>
+                </section>
+            <?php endforeach; ?>
+        </section>
+
+        <section class="project-view-panel project-deliverable-gallery" data-project-view-panel="gallery" aria-label="Galerie des contenus" <?= $activeContentView !== 'gallery' ? 'hidden' : '' ?>>
+            <?php foreach ($viewDeliverables as $item): ?>
+                <?php $imagePreview = null; foreach ((array) ($item['preview_files'] ?? []) as $previewFile) { if (($previewFile['kind'] ?? '') === 'image') { $imagePreview = $previewFile; break; } } ?>
+                <?php $nextTask = null; foreach ((array) ($item['tasks'] ?? []) as $viewTask) { if ((string) ($viewTask['statut'] ?? '') !== 'Terminee') { $nextTask = $viewTask; break; } } ?>
+                <article class="project-content-card gallery-content-card">
+                    <a class="gallery-content-preview" href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id']) . '?view=' . urlencode($activeContentView)) ?>" aria-label="Ouvrir <?= htmlspecialchars((string) ($item['titre'] ?? 'la fiche contenu')) ?>">
+                        <?php if ($imagePreview): ?><img src="<?= htmlspecialchars(upload_url((string) $imagePreview['path'])) ?>" alt="Aperçu de <?= htmlspecialchars((string) ($item['titre'] ?? 'contenu')) ?>" loading="lazy"><?php else: ?><span>Aucun aperçu image</span><?php endif; ?>
+                    </a>
+                    <a href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id']) . '?view=' . urlencode($activeContentView)) ?>"><strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong></a>
+                    <span><?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?><?= !empty($item['sous_type']) ? ' · ' . htmlspecialchars((string) $item['sous_type']) : '' ?> · <?= htmlspecialchars((string) ($item['date_prevue'] ?? 'Date à définir')) ?></span>
+                    <small>Statut contenu : <?= htmlspecialchars((string) ($item['statut'] ?? 'Planifié')) ?></small>
+                    <?php if ($nextTask): ?><small><?= (string) ($nextTask['statut'] ?? '') === 'Bloquee' ? 'Bloqué · ' : ((string) ($nextTask['statut'] ?? '') === 'Annulee' ? 'Correction demandée · ' : 'Prochaine étape : ') ?><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Workflow')) ?> · <?= htmlspecialchars((string) ($nextTask['auteur_nom'] ?? 'Non assigné')) ?><?= !empty($nextTask['deadline']) ? ' · ' . htmlspecialchars((string) $nextTask['deadline']) : '' ?></small><?php else: ?><small>Workflow terminé</small><?php endif; ?>
+                </article>
+            <?php endforeach; ?>
+            <?php if (!$viewDeliverables): ?><p class="empty-state">Aucun contenu dans ce mois.</p><?php endif; ?>
+        </section>
     </details>
 <?php endforeach; ?>
 
@@ -551,4 +616,24 @@ if ($deliverableType === 'Video') {
         });
     });
 })();
+</script>
+<script>
+document.addEventListener('click', function (event) {
+    var control = event.target.closest('[data-project-view]');
+    if (!control) return;
+    var month = control.closest('.month-panel');
+    if (!month) return;
+    var view = control.getAttribute('data-project-view');
+    month.querySelectorAll('[data-project-view]').forEach(function (button) {
+        button.setAttribute('aria-pressed', button === control ? 'true' : 'false');
+    });
+    month.querySelectorAll('[data-project-view-panel]').forEach(function (panel) {
+        panel.hidden = panel.getAttribute('data-project-view-panel') !== view;
+    });
+    var stateInput = document.querySelector('[data-project-view-state]');
+    if (stateInput) stateInput.value = view;
+    var url = new URL(window.location.href);
+    url.searchParams.set('view', view);
+    window.history.replaceState(window.history.state, '', url.toString());
+});
 </script>

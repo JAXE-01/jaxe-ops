@@ -279,7 +279,7 @@
 @media (max-width: 768px) {
   .mobile-bottom-nav {
     padding-bottom: env(safe-area-inset-bottom);
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(var(--mobile-nav-count, 5), minmax(0, 1fr)) !important;
     backdrop-filter: blur(12px);
   }
   .authenticated-user main.content {

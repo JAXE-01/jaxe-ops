@@ -15,6 +15,11 @@ if ($selectedObjective !== '' && !in_array($selectedObjective, $contentObjective
 }
 $contentRequirements = ContentCompletion::requirements($deliverable);
 $completed = count(array_filter($contentRequirements, static fn($item) => !empty($item['done'])));
+$nextContentTask = null;
+foreach ((array) ($deliverable['tasks'] ?? []) as $contentTask) {
+    if (!in_array((string) ($contentTask['statut'] ?? ''), ['Terminee', 'Bloquee'], true)) { $nextContentTask = $contentTask; break; }
+    if ((string) ($contentTask['statut'] ?? '') === 'Bloquee' && $nextContentTask === null) $nextContentTask = $contentTask;
+}
 $compositionContext=ContentMatrixReferences::load((int)$deliverable['client_id'],(int)($_GET['composition_matrix_id']??0));
 $tpackRefs=$compositionContext['refs'];
 foreach(['tpack_target'=>'targets','tpack_objective'=>'objectives','tpack_problem'=>'problems','tpack_product'=>'products','tpack_format'=>'formats','tpack_cta'=>'ctas','tpack_platform'=>'platforms'] as $field=>$key){
@@ -48,6 +53,17 @@ foreach(['tpack_target'=>'targets','tpack_objective'=>'objectives','tpack_proble
         <article class="detail-card"><span class="detail-label">Statut de la fiche</span><div class="detail-value"><?= !empty($deliverable['content_ready']) ? 'Pret pour brief/script' : 'Informations a completer' ?></div></article>
         <article class="detail-card"><span class="detail-label">Campagne</span><div class="detail-value"><?= $campaignId > 0 ? htmlspecialchars($deliverable['campagne_nom'] ?: ('#' . $campaignId)) : 'Aucune campagne liee' ?></div></article>
     </div>
+    <?php if ($nextContentTask): ?>
+        <div class="info-banner content-next-step">
+            <strong><?= (string) ($nextContentTask['statut'] ?? '') === 'Annulee' ? 'Correction demandée' : ((string) ($nextContentTask['statut'] ?? '') === 'Bloquee' ? 'Étape bloquée' : 'Prochaine étape') ?> · <?= htmlspecialchars((string) ($nextContentTask['type_tache'] ?? 'Workflow')) ?></strong>
+            <span>Responsable : <?= htmlspecialchars((string) ($nextContentTask['auteur_nom'] ?? 'Non assigné')) ?><?= !empty($nextContentTask['deadline']) ? ' · Échéance : ' . htmlspecialchars((string) $nextContentTask['deadline']) : '' ?></span>
+            <?php if ((string) ($nextContentTask['statut'] ?? '') !== 'Bloquee'): ?><a href="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) $nextContentTask['id'])) ?>">Ouvrir l’étape →</a><?php endif; ?>
+        </div>
+    <?php elseif (!empty($deliverable['tasks'])): ?>
+        <p class="content-next-step is-complete">Workflow terminé pour ce livrable.</p>
+    <?php else: ?>
+        <p class="content-next-step is-complete">Aucune étape disponible dans votre périmètre actuel.</p>
+    <?php endif; ?>
 </section>
 
 <nav class="workflow-workbench-nav" data-workspace-tabs aria-label="Sections de la fiche contenu">

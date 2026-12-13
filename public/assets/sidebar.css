@@ -206,7 +206,7 @@ th {
 .secondary-insights { padding:0; overflow:hidden; }
 .secondary-insights > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 18px; cursor:pointer; list-style:none; }
 .secondary-insights > summary::-webkit-details-marker { display:none; }
-.secondary-insights > summary span { color:#6b7f92; font-size:.78rem; }
+.secondary-insights > summary span { color:var(--text-muted); font-size:.78rem; }
 .secondary-insights[open] > summary { border-bottom:1px solid #e5edf4; }
 .secondary-insights[open] > :not(summary) { margin-left:18px; margin-right:18px; }
 .secondary-insights[open] > :last-child { margin-bottom:18px; }
@@ -336,7 +336,7 @@ th {
 /* SaaS entity screens: clients, organizations and agency access */
 .page-intro-card { display:flex; align-items:center; justify-content:space-between; gap:24px; margin:0 auto 16px; padding:22px 24px; max-width:1540px; width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:18px; box-shadow:0 9px 28px rgba(17,39,69,.055); }
 .page-intro-card h2 { margin:3px 0 5px; color:#172f4d; font-size:1.45rem; }
-.page-intro-card p { margin:0; max-width:760px; color:#687d94; font-size:.86rem; line-height:1.5; }
+.page-intro-card p { margin:0; max-width:760px; color:var(--text-muted); font-size:.86rem; line-height:1.5; }
 .page-eyebrow { color:#4d82ad; font-size:.64rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
 .compact-intro { padding-top:18px; padding-bottom:18px; }
 .context-pill { flex:0 0 auto; padding:8px 12px; border:1px solid #dbe5ef; border-radius:999px; background:#f5f8fb; color:#48637e; font-size:.76rem; font-weight:750; }
@@ -361,7 +361,7 @@ th {
 .form-panel-narrow { max-width:980px !important; }
 .entity-form { margin-top:4px; }
 .form-actions-wide { grid-column:1 / -1; justify-content:flex-end; padding-top:8px; }
-.empty-state { display:grid; justify-items:center; gap:5px; padding:28px; color:#75879a; text-align:center; }
+.empty-state { display:grid; justify-items:center; gap:5px; padding:28px; color:var(--text-muted); text-align:center; }
 .empty-state strong { color:#344f6c; }
 .saas-action-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:1540px; width:100%; margin:0 auto 18px; }
 .action-form-card { margin:0 !important; }
@@ -372,7 +372,7 @@ th {
 .agency-principle-banner p { margin:4px 0 0; color:#607b92; font-size:.8rem; line-height:1.45; }
 .principle-icon { display:grid; place-items:center; flex:0 0 26px; width:26px; height:26px; border-radius:50%; color:#fff; background:#4b88b7; font-weight:800; }
 .agency-request-panel { margin-bottom:18px !important; }
-.field small { color:#8292a4; font-size:.69rem; line-height:1.35; }
+.field small { color:var(--text-muted); font-size:.69rem; line-height:1.35; }
 .scope-list { display:flex; flex-wrap:wrap; gap:5px; }
 .scope-list span { padding:4px 7px; border-radius:7px; color:#5d7187; background:#f1f5f8; font-size:.66rem; font-weight:700; }
 @media (max-width:1100px) { .entity-stats-grid.four-columns { grid-template-columns:repeat(2,minmax(0,1fr)); } .saas-action-grid { grid-template-columns:1fr; } }

@@ -6,15 +6,22 @@ $preview = is_array($preview ?? null) ? $preview : null;
 $selectedMonthQuery = (string) ($selectedMonthQuery ?? '');
 $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . $selectedMonthQuery : '');
 ?>
+<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/editorial-import.css')) ?>">
 <section class="panel">
     <h2>Importer des contenus, briefs et scripts</h2>
     <p>Choisissez un projet et un mois. Le modèle Excel comprend un onglet Pages carrousel avec une ligne par sous-visuel; la description publication reste commune. L’aperçu montre les changements avant leur enregistrement.</p>
     <?php if (!empty($error)): ?><div class="flash error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
-    <form method="get" action="<?= htmlspecialchars(route_url('/import-masse')) ?>" class="form-grid">
+    <form method="get" action="<?= htmlspecialchars(route_url('/import-masse')) ?>" class="form-grid" data-import-month-form novalidate>
         <label>Projet<select name="project_id" required><?php foreach ($projects as $project): ?><option value="<?= (int) $project['id'] ?>" <?= (int) $project['id'] === (int) $projectId ? 'selected' : '' ?>><?= htmlspecialchars($project['nom'] ?? $project['projet_nom'] ?? ('Projet ' . $project['id'])) ?></option><?php endforeach; ?></select></label>
-        <label>Mois du calendrier <select name="months[]" multiple size="<?= min(8, max(3, count((array) ($monthOptions ?? [])))) ?>" required>
-            <?php foreach ((array) ($monthOptions ?? []) as $monthValue => $monthLabel): ?><option value="<?= htmlspecialchars($monthValue) ?>" <?= in_array($monthValue, (array) ($selectedMonths ?? []), true) ? 'selected' : '' ?>><?= htmlspecialchars($monthLabel) ?></option><?php endforeach; ?>
-        </select><small class="field-help">Vous pouvez sélectionner un ou plusieurs mois avec Ctrl (Windows) ou Cmd (Mac).</small></label>
+        <fieldset class="import-month-fieldset" aria-describedby="import-month-help import-month-error">
+            <legend>Mois du calendrier</legend>
+            <div class="import-month-toolbar"><label class="import-month-select-all"><input type="checkbox" data-select-all-months> Tout sélectionner</label><span data-month-count aria-live="polite"></span></div>
+            <div class="import-month-options">
+                <?php foreach ((array) ($monthOptions ?? []) as $monthValue => $monthLabel): ?><label class="import-month-option"><input type="checkbox" name="months[]" value="<?= htmlspecialchars($monthValue) ?>" <?= in_array($monthValue, (array) ($selectedMonths ?? []), true) ? 'checked' : '' ?>><span><?= htmlspecialchars($monthLabel) ?></span></label><?php endforeach; ?>
+            </div>
+            <small class="field-help" id="import-month-help">Choisissez un ou plusieurs mois. Touchez une case pour l’ajouter ou la retirer.</small>
+            <small class="import-month-error" id="import-month-error" data-month-error role="alert" hidden>Choisissez au moins un mois pour continuer.</small>
+        </fieldset>
         <button class="button" type="submit">Préparer la sélection</button>
     </form>
     <?php if ($planId): ?>
@@ -49,3 +56,4 @@ $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . 
         <?php endif; ?>
     <?php else: ?><p>Aucun calendrier disponible pour ce projet et ce mois.</p><?php endif; ?>
 </section>
+<script src="<?= htmlspecialchars(app_url('/public/assets/editorial-import.js')) ?>" defer></script>

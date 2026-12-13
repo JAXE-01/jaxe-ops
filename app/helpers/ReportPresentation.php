@@ -17,15 +17,19 @@ class ReportPresentation {
     public static function fields(string $model): array {
         $kpi=['vues'=>'Vues','likes'=>'Réactions','commentaires'=>'Commentaires','partages'=>'Partages','clics'=>'Clics','impressions'=>'Impressions','couverture'=>'Portée','sauvegardes'=>'Enregistrements'];
         if($model==='monthly') {
-            $fields=['mois'=>'Mois','page_nom'=>'Page / compte','plateforme'=>'Réseau','publications'=>'Publications'];
+            $fields=['mois'=>'Mois','page_nom'=>'Page / compte','plateforme'=>'Réseau','source'=>'Origine','date_collecte'=>'Dernier relevé','publications'=>'Publications'];
             foreach($kpi as $key=>$label) $fields[$key.'_total']=$label;
             return $fields+['vues_moyenne'=>'Vues moy.','ctr_moyen'=>'CTR','engagement_rate_moyen'=>'Engagement'];
         }
-        return ['date_publication'=>'Date','page_nom'=>'Page / compte',($model==='publication'?'publication':'publication_titre')=>'Publication','content_type'=>'Format','url_publication'=>'Lien']+$kpi+['ctr'.($model==='publication'?'_moyen':'')=>'CTR','engagement_rate'.($model==='publication'?'_moyen':'')=>'Engagement']+($model==='individual'?['date_collecte'=>'Relevé le']:[]);
+        return ['date_publication'=>'Date','page_nom'=>'Page / compte']+($model==='publication'?['plateforme'=>'Réseau']:[])+[($model==='publication'?'publication':'publication_titre')=>'Publication','content_type'=>'Format','url_publication'=>'Lien']+$kpi+['ctr'.($model==='publication'?'_moyen':'')=>'CTR','engagement_rate'.($model==='publication'?'_moyen':'')=>'Engagement']+($model==='publication'?['source'=>'Origine','date_collecte'=>'Dernier relevé']:[])+($model==='individual'?['source'=>'Origine','date_collecte'=>'Relevé le']:[]);
     }
     public static function columns(string $model,array $query): array {
         $allowed=self::fields($model); $requested=$query['columns'][$model]??null;
-        if(!is_array($requested)) return array_slice(array_keys($allowed),0,$model==='monthly'?9:10);
+        if(!is_array($requested)) {
+            if($model==='individual') return ['date_publication','page_nom','publication_titre','content_type','source','date_collecte','vues','likes','commentaires','partages'];
+            if($model==='publication') return ['date_publication','page_nom','plateforme','publication','source','date_collecte','vues','likes','commentaires','partages','engagement_rate_moyen'];
+            return array_slice(array_keys($allowed),0,$model==='monthly'?11:10);
+        }
         return array_values(array_intersect(array_keys($allowed),array_filter($requested,'is_string'))) ?: [array_key_first($allowed)];
     }
     public static function type(string $value): string {
@@ -52,6 +56,7 @@ class ReportPresentation {
         if($value===null||$value==='') return '—';
         if(in_array($key,['publication','publication_titre'],true)&&!empty($row['social_publication_id'])) return '↑ '.(string)$value;
         if($key==='date_publication') return date('d/m/Y',strtotime((string)$value));
+        if($key==='source') return (string) $value === 'api' ? 'Collecte API' : ((string) $value === 'manual' ? 'Saisie manuelle' : 'Autre');
         if(is_numeric($value)) return number_format((float)$value,str_contains($key,'ctr')||str_contains($key,'rate')||str_contains($key,'moyenne')?2:0,',',' ').(str_contains($key,'ctr')||str_contains($key,'rate')?' %':'');
         return (string)$value;
     }
@@ -68,6 +73,11 @@ class ReportPresentation {
         if($key==='url_publication') {
             $url=self::url($row[$key]??'');
             return $url?'<a href="'.htmlspecialchars($url,ENT_QUOTES,'UTF-8').'" target="_blank" rel="noopener noreferrer" title="Ouvrir la publication" aria-label="Ouvrir la publication">'.ReportIcons::web($key).'</a>':'—';
+        }
+        if(array_key_exists($key,$row)&&$row[$key]===null&&in_array($key,['vues','likes','commentaires','partages','clics','impressions','couverture','sauvegardes','ctr','engagement_rate'],true)) {
+            $availability=json_decode((string)($row['kpi_payload']??''),true);
+            $reason=(string)($availability['_availability'][$key]['reason']??'Cette métrique n’est pas fournie dans cette collecte.');
+            return '<span title="'.htmlspecialchars($reason,ENT_QUOTES,'UTF-8').'">Indisponible</span>';
         }
         return htmlspecialchars(self::value($row,$key),ENT_QUOTES,'UTF-8');
     }

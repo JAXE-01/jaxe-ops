@@ -19,6 +19,8 @@ class ReportingMetricController extends Controller {
             'social_publication_id' => preg_match('/^social-(\d+)$/', $publicationRef, $match) ? (int) $match[1] : 0,
             'publication_ref' => $publicationRef,
             'plateforme' => strtolower(trim((string) ($_GET['plateforme'] ?? ''))),
+            'source' => in_array((string) ($_GET['source'] ?? ''), ['api', 'manual'], true) ? (string) $_GET['source'] : '',
+            'date_basis' => in_array((string) ($_GET['date_basis'] ?? ''), ['publication', 'collection'], true) ? (string) $_GET['date_basis'] : 'publication',
             'client_id' => (int)($_GET['client_id']??0),
             'connection_id' => (int)($_GET['connection_id']??0),
             'content_type' => is_string($_GET['content_type']??null) ? $_GET['content_type'] : '',
