@@ -152,6 +152,7 @@ class SettingsModel extends Model {
             'production_attente' => ['label' => 'Production visuel en attente', 'bg' => '#FFF9DA', 'border' => '#E1C96A', 'text' => '#847100'],
             'validation_attente' => ['label' => 'Validation en attente', 'bg' => '#E5F3FF', 'border' => '#8BC4F7', 'text' => '#0D6FB8'],
             'publication_attente' => ['label' => 'Publication en attente', 'bg' => '#DCEBFA', 'border' => '#7BA7D4', 'text' => '#1C5D8F'],
+            'publication_partielle' => ['label' => 'Publication partielle ou échec réseau', 'bg' => '#FFF0D9', 'border' => '#E1A64F', 'text' => '#A96815'],
             'publie' => ['label' => 'Publie', 'bg' => '#E4F6EC', 'border' => '#8DCFAF', 'text' => '#2D9B6E'],
             'premiere_collecte' => ['label' => 'Premiere collecte effectuee', 'bg' => '#E5F1E9', 'border' => '#8FB8A8', 'text' => '#3E7F67'],
         ];

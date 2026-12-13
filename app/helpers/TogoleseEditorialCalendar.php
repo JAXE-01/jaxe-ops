@@ -1,5 +1,55 @@
 <?php
 class TogoleseEditorialCalendar {
+    public static function calendarEvents(string $month): array {
+        if (!preg_match('/^(\d{4})-(\d{2})$/D', $month, $match)) return ['by_date' => [], 'month_reminders' => []];
+        $year = (int) $match[1];
+        $monthNumber = (int) $match[2];
+        if ($monthNumber < 1 || $monthNumber > 12) return ['by_date' => [], 'month_reminders' => []];
+
+        $fixed = [
+            1 => [1 => 'Nouvel An', 13 => 'Fête de la Libération nationale'],
+            2 => [14 => 'Saint-Valentin'],
+            3 => [8 => 'Journée internationale des droits des femmes', 22 => 'Journée mondiale de l’eau'],
+            4 => [22 => 'Jour de la Terre', 27 => 'Fête de l’Indépendance du Togo'],
+            5 => [1 => 'Fête du Travail', 25 => 'Journée de l’Afrique'],
+            6 => [1 => 'Journée nationale de l’Arbre', 5 => 'Journée mondiale de l’environnement', 16 => 'Journée de l’enfant africain', 21 => 'Journée des Martyrs'],
+            7 => [11 => 'Journée mondiale de la population'],
+            8 => [12 => 'Journée internationale de la jeunesse', 15 => 'Assomption'],
+            9 => [8 => 'Journée internationale de l’alphabétisation', 21 => 'Journée internationale de la paix'],
+            10 => [5 => 'Journée mondiale des enseignants'],
+            11 => [1 => 'Toussaint', 20 => 'Journée mondiale de l’enfance'],
+            12 => [3 => 'Journée internationale des personnes handicapées', 10 => 'Journée des droits de l’homme', 25 => 'Noël', 31 => 'Saint-Sylvestre'],
+        ];
+        $byDate = [];
+        foreach (($fixed[$monthNumber] ?? []) as $day => $label) {
+            $date = sprintf('%04d-%02d-%02d', $year, $monthNumber, $day);
+            $byDate[$date][] = ['label' => $label, 'country' => 'TG', 'precision' => 'fixed_day', 'source' => 'Calendrier éditorial Togo · date repère à confirmer localement'];
+        }
+
+        $monthLabels = [
+            5 => ['Fête des Mères — date annuelle à confirmer'],
+            6 => ['Fête des Pères — date annuelle à confirmer'],
+            7 => ['Évala et Akpéma en pays Kabyè — dates annuelles à confirmer', 'Foire Made in Togo — dates annuelles à confirmer'],
+            8 => ['Ayiza, Hogbezan et Adzinoukouzan — dates et localités à confirmer'],
+            9 => ['Agbogbozan, Odon-Itsu, D’pontr et Épé-Ékpé — dates annuelles à confirmer', 'Rentrée scolaire — calendrier officiel à confirmer'],
+            10 => ['Octobre Rose — campagne du mois', 'Rentrée universitaire — calendrier des établissements à confirmer'],
+            11 => ['Foire Internationale de Lomé — dates annuelles à confirmer', 'Black Friday — date mobile à confirmer'],
+            12 => ['Foire Internationale de Lomé — vérifier si elle se poursuit ce mois'],
+        ];
+        foreach (array_merge(self::christianMovableEvents($year), self::islamicMovableEvents($year)) as $movable) {
+            if ((int) ($movable['month'] ?? 0) === $monthNumber) {
+                $monthLabels[$monthNumber][] = (string) ($movable['label'] ?? 'Fête mobile') . ' — repère mensuel, date à confirmer';
+            }
+        }
+
+        $reminders = [];
+        foreach (($monthLabels[$monthNumber] ?? []) as $label) {
+            $reminders[] = ['label' => $label, 'country' => 'TG', 'precision' => 'month_only', 'source' => 'Calendrier éditorial Togo · date ou occurrence à confirmer'];
+        }
+        ksort($byDate);
+        return ['by_date' => $byDate, 'month_reminders' => $reminders];
+    }
+
     public static function suggestions(string $month): array {
         if (!preg_match('/^(\d{4})-(\d{2})$/D', $month, $match)) return [];
         $year = (int) $match[1];

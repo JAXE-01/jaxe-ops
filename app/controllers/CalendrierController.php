@@ -261,6 +261,21 @@ class CalendrierController extends Controller {
             $this->redirect('/calendrier');
         }
 
+        $defaultProjectView = 'kanban';
+        try {
+            $defaultProjectView = (new UserPreferenceModel())->get((int) ($currentUser['id'] ?? 0), 'project_default_view', 'kanban');
+        } catch (Throwable $exception) {
+            // Kanban reste le défaut tant que la migration des préférences n’est pas appliquée.
+        }
+        if (!in_array($defaultProjectView, ['list', 'kanban', 'gallery', 'calendar'], true)) { $defaultProjectView = 'kanban'; }
+        $requestedProjectView = (string) ($_GET['view'] ?? '');
+        if ($requestedProjectView === 'calendar' || ($requestedProjectView === '' && $defaultProjectView === 'calendar')) {
+            $calendarUrl = route_url('/calendrier/publicationCalendar/' . (int) $projectId) . '?' . http_build_query(['month' => substr((string) ($calendar['selectedMonth'] ?? $selectedMonth), 0, 7), 'view' => 'month', 'board_view' => 'calendar']);
+            header('Location: ' . $calendarUrl, true, 302);
+            exit;
+        }
+        if (!in_array($requestedProjectView, ['list', 'kanban', 'gallery'], true)) { $requestedProjectView = $defaultProjectView === 'calendar' ? 'kanban' : $defaultProjectView; }
+
         $projectReturnUrl = route_url('/calendrier/projet/' . (int) $projectId);
         if (!empty($calendar['selectedMonth'])) {
             $projectReturnUrl .= '?month=' . urlencode((string) $calendar['selectedMonth']);
@@ -357,10 +372,10 @@ class CalendrierController extends Controller {
             $currentIndex = array_search($resolvedMonth, $monthValues, true);
             if ($currentIndex !== false) {
                 if ($currentIndex > 0 && !empty($monthValues[$currentIndex - 1])) {
-                    $previousCalendarUrl = route_url('/calendrier/projet/' . (int) $projectId) . '?month=' . urlencode((string) $monthValues[$currentIndex - 1]);
+                    $previousCalendarUrl = route_url('/calendrier/projet/' . (int) $projectId) . '?' . http_build_query(['month' => $monthValues[$currentIndex - 1], 'view' => $requestedProjectView]);
                 }
                 if ($currentIndex < count($monthValues) - 1 && !empty($monthValues[$currentIndex + 1])) {
-                    $nextCalendarUrl = route_url('/calendrier/projet/' . (int) $projectId) . '?month=' . urlencode((string) $monthValues[$currentIndex + 1]);
+                    $nextCalendarUrl = route_url('/calendrier/projet/' . (int) $projectId) . '?' . http_build_query(['month' => $monthValues[$currentIndex + 1], 'view' => $requestedProjectView]);
                 }
             }
         }
@@ -368,6 +383,8 @@ class CalendrierController extends Controller {
         $viewData = [
             'pageTitle' => 'Calendrier projet',
             'calendar' => $calendar,
+            'defaultProjectView' => $defaultProjectView,
+            'activeProjectView' => $requestedProjectView,
             'canViewStrategy' => $this->can('content.view'),
             'canViewProjectResults' => $this->can('reporting.view'),
             'showAllPipelineStages' => !UserScope::isScopedOperationalUser($currentUser),
@@ -483,15 +500,32 @@ class CalendrierController extends Controller {
             $itemsByDate[$date][] = $item;
         }
 
+        $editorialCalendar = TogoleseEditorialCalendar::calendarEvents(substr((string) ($plan['periode_mois'] ?? date('Y-m-01')), 0, 7));
+        $calendarRemindersByDate = (array) ($editorialCalendar['by_date'] ?? []);
+
+        $boardView = (string) ($_GET['board_view'] ?? '');
+        if (!in_array($boardView, ['list', 'kanban', 'gallery'], true)) {
+            try { $boardView = (new UserPreferenceModel())->get((int) ($currentUser['id'] ?? 0), 'project_default_view', 'kanban'); }
+            catch (Throwable $exception) { $boardView = 'kanban'; }
+        }
+        if (!in_array($boardView, ['list', 'kanban', 'gallery'], true)) { $boardView = 'kanban'; }
+        $projectBoardUrl = route_url('/calendrier/projet/' . $projectId) . '?' . http_build_query(['month' => substr((string) ($plan['periode_mois'] ?? ''), 0, 7), 'view' => $boardView]);
+
         $this->render('calendrier/publication-calendar', [
             'pageTitle' => 'Calendrier publication',
             'project' => $calendar['project'],
             'plan' => $plan,
             'eventsByDate' => $byDate,
             'itemsByDate' => $itemsByDate,
+            'calendarRemindersByDate' => $calendarRemindersByDate,
+            'monthEditorialReminders' => (array) ($editorialCalendar['month_reminders'] ?? []),
             'canManageCalendar' => $this->can('calendar.view'),
-            'projectBoardUrl' => route_url('/calendrier/projet/' . $projectId) . (!empty($plan['periode_mois']) ? '?month=' . urlencode((string) $plan['periode_mois']) : ''),
-            'returnTo' => route_url('/calendrier/projet/' . $projectId) . (!empty($plan['periode_mois']) ? '?month=' . urlencode((string) $plan['periode_mois']) : ''),
+            'projectBoardUrl' => $projectBoardUrl,
+            'activeProjectView' => $boardView,
+            'defaultProjectView' => $boardView,
+            'canViewStrategy' => $this->can('content.view'),
+            'canViewProjectResults' => $this->can('reporting.view'),
+            'returnTo' => $projectBoardUrl,
             'availableMonths' => (array) ($calendar['availableMonths'] ?? []),
         ]);
     }
@@ -945,7 +979,7 @@ class CalendrierController extends Controller {
         $kpiNetworkConfig = $this->getKpiNetworkConfig();
 
         $this->render('calendrier/task', [
-            'pageTitle' => $task['titre'],
+            'pageTitle' => (string) (($task['livrable_titre'] ?? '') ?: ($task['titre'] ?? 'Tâche')),
             'task' => $task,
             'returnTo' => $returnTo,
             'canViewFutureContentInfo' => $this->canViewFutureContentInfo($this->currentUser()),

@@ -11,10 +11,10 @@ $boardReassignmentOptions = is_array($boardReassignmentOptions ?? null) ? $board
 $boardCanManageAsCC = !empty($boardCanManageAsCC);
 $boardCurrentUserId = (int) ($boardCurrentUserId ?? 0);
 $focusedDeliverableId = (int) ($_GET['focus_deliverable'] ?? 0);
-$activeContentView = in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : 'list';
+$activeContentView = in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : (in_array((string) ($activeProjectView ?? $defaultProjectView ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) ($activeProjectView ?? $defaultProjectView) : 'kanban');
 $currentReturn = route_url('/calendrier/projet/' . $project['id']) . '?' . http_build_query(array_filter([
     'month' => $selectedMonth,
-    'view' => in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : null,
+    'view' => $activeContentView,
 ], static function ($value) { return $value !== null && $value !== ''; }));
 
 if (!function_exists('calendrier_stage_columns')) {
@@ -288,7 +288,7 @@ if (!function_exists('calendrier_can_manage_deliverable_date')) {
             <button type="button" data-project-view="list" aria-pressed="<?= $activeContentView === 'list' ? 'true' : 'false' ?>">Liste</button>
             <button type="button" data-project-view="kanban" aria-pressed="<?= $activeContentView === 'kanban' ? 'true' : 'false' ?>">Kanban</button>
             <button type="button" data-project-view="gallery" aria-pressed="<?= $activeContentView === 'gallery' ? 'true' : 'false' ?>">Galerie</button>
-            <a href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . (int) $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '')) ?>">Calendrier</a>
+            <a href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . (int) $project['id']) . '?' . http_build_query(['month' => substr((string) ($selectedMonth ?? ''), 0, 7), 'view' => 'month', 'board_view' => $activeContentView])) ?>" title="Calendrier de publication">Calendrier</a>
         </div>
         <div class="project-view-panel" data-project-view-panel="list" <?= $activeContentView !== 'list' ? 'hidden' : '' ?>>
         <?php foreach ($deliverableGroups as $deliverableType => $deliverables): ?>
@@ -633,7 +633,19 @@ document.addEventListener('click', function (event) {
     var stateInput = document.querySelector('[data-project-view-state]');
     if (stateInput) stateInput.value = view;
     var url = new URL(window.location.href);
+    if (url.searchParams.get('view') === view) return;
     url.searchParams.set('view', view);
-    window.history.replaceState(window.history.state, '', url.toString());
+    window.history.pushState({projectView: view}, '', url.toString());
+});
+window.addEventListener('popstate', function () {
+    var url = new URL(window.location.href);
+    var view = url.searchParams.get('view') || '<?= htmlspecialchars($activeContentView, ENT_QUOTES, 'UTF-8') ?>';
+    if (!['list', 'kanban', 'gallery'].includes(view)) return;
+    var month = document.querySelector('.month-panel');
+    if (!month) return;
+    month.querySelectorAll('[data-project-view]').forEach(function (button) { button.setAttribute('aria-pressed', button.getAttribute('data-project-view') === view ? 'true' : 'false'); });
+    month.querySelectorAll('[data-project-view-panel]').forEach(function (panel) { panel.hidden = panel.getAttribute('data-project-view-panel') !== view; });
+    var stateInput = document.querySelector('[data-project-view-state]');
+    if (stateInput) stateInput.value = view;
 });
 </script>

@@ -161,6 +161,9 @@ class CalendrierModel extends Model {
                        p.nom AS projet_nom,
                        c.id AS client_id,
                        c.entreprise AS client_nom, c.logo AS client_logo,
+                       COALESCE(pub.target_total, 0) AS publication_target_total,
+                       COALESCE(pub.target_published, 0) AS publication_target_published,
+                       COALESCE(pub.target_failed, 0) AS publication_target_failed,
                        ts.statut AS script_statut,
                        tb.statut AS brief_statut,
                        tpv.statut AS production_statut,
@@ -181,20 +184,33 @@ class CalendrierModel extends Model {
                 LEFT JOIN taches_pipeline tvc ON tvc.livrable_item_id = li.id AND tvc.type_tache = 'Validation client'
                 LEFT JOIN taches_pipeline tpub ON tpub.livrable_item_id = li.id AND tpub.type_tache = 'Publication'
                 LEFT JOIN (
-                    SELECT publication_dates.livrable_item_id, MAX(publication_dates.actual_date) AS actual_date
-                    FROM (
-                        SELECT ct.livrable_item_id, DATE(spt.published_at) AS actual_date
+                    SELECT li_ref.id AS livrable_item_id,
+                           COALESCE(social.actual_date, legacy.actual_date) AS actual_date,
+                           COALESCE(social.target_total, 0) AS target_total,
+                           COALESCE(social.target_published, 0) AS target_published,
+                           COALESCE(social.target_failed, 0) AS target_failed
+                    FROM livrable_items li_ref
+                    LEFT JOIN (
+                        SELECT ct.livrable_item_id,
+                               MAX(CASE WHEN spt.status='Published' AND spt.published_at IS NOT NULL THEN DATE(spt.published_at) END) AS actual_date,
+                               COUNT(DISTINCT spt.id) AS target_total,
+                               COUNT(DISTINCT CASE WHEN spt.status='Published' THEN spt.id END) AS target_published,
+                               COUNT(DISTINCT CASE WHEN spt.status='Failed' THEN spt.id END) AS target_failed
                         FROM contenus ct
-                        JOIN social_publications sp ON sp.content_id = ct.id
-                        JOIN social_publication_targets spt ON spt.publication_id = sp.id
-                        WHERE spt.status = 'Published' AND spt.published_at IS NOT NULL
-                        UNION ALL
-                        SELECT ct.livrable_item_id, cc.date_publication AS actual_date
+                        JOIN social_publications sp ON sp.content_id=ct.id
+                        JOIN social_publication_targets spt ON spt.publication_id=sp.id
+                        WHERE sp.approval_status='Approved'
+                          AND sp.id=(SELECT MAX(latest_sp.id) FROM social_publications latest_sp WHERE latest_sp.content_id=ct.id AND latest_sp.approval_status='Approved')
+                          AND spt.status IN ('Published','Failed','Queued','Retrying','Processing','WaitingApproval')
+                        GROUP BY ct.livrable_item_id
+                    ) social ON social.livrable_item_id=li_ref.id
+                    LEFT JOIN (
+                        SELECT ct.livrable_item_id, MAX(cc.date_publication) AS actual_date
                         FROM contenus ct
-                        JOIN calendrier_contenus cc ON cc.contenu_id = ct.id
-                        WHERE cc.statut = 'Publie' AND cc.date_publication IS NOT NULL
-                    ) publication_dates
-                    GROUP BY publication_dates.livrable_item_id
+                        JOIN calendrier_contenus cc ON cc.contenu_id=ct.id
+                        WHERE cc.statut='Publie' AND cc.date_publication IS NOT NULL
+                        GROUP BY ct.livrable_item_id
+                    ) legacy ON legacy.livrable_item_id=li_ref.id
                 ) pub ON pub.livrable_item_id = li.id
                 WHERE COALESCE(pub.actual_date, li.date_prevue) BETWEEN :month_start AND :month_end
                   AND COALESCE(li.statut,'') NOT IN ('Annule','Exclu')";
@@ -322,7 +338,7 @@ class CalendrierModel extends Model {
                        SUM(CASE WHEN tp.statut = 'Terminee' THEN 1 ELSE 0 END) AS done_tasks
                 FROM projets p
                 JOIN plans_mensuels pm ON pm.projet_id = p.id
-                LEFT JOIN taches_pipeline tp ON tp.plan_mensuel_id = pm.id AND tp.statut <> 'Bloquee'
+                LEFT JOIN taches_pipeline tp ON tp.plan_mensuel_id = pm.id AND tp.type_tache = 'Calendrier' AND tp.statut <> 'Bloquee'
                 WHERE p.client_id = :client_id";
 
         $params = ['client_id' => (int) $clientId];
@@ -3136,6 +3152,15 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         $isTerminated = function($status) {
             return $status === 'Terminee';
         };
+
+        $targetTotal = (int) ($row['publication_target_total'] ?? 0);
+        $targetPublished = (int) ($row['publication_target_published'] ?? 0);
+        $targetFailed = (int) ($row['publication_target_failed'] ?? 0);
+        if (($targetTotal > 0 && $targetPublished > 0 && $targetPublished < $targetTotal)
+            || ($targetFailed > 0 && $targetPublished < $targetTotal)) {
+            $partialLabel = $targetFailed > 0 ? 'Publication partielle ou échec' : 'Publication partielle';
+            return ['key' => 'cal-publication-partielle', 'label' => $partialLabel . ' (' . $targetPublished . '/' . $targetTotal . ')'];
+        }
 
         // A confirmed network publication wins over the former planned date/status.
         if (!empty($row['date_publication_reelle'])) {

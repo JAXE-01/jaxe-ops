@@ -57,6 +57,7 @@ $calendarCssVarMap = [
     'production_attente' => 'cal-production-attente',
     'validation_attente' => 'cal-validation-attente',
     'publication_attente' => 'cal-publication-attente',
+    'publication_partielle' => 'cal-publication-partielle',
     'premiere_collecte' => 'cal-premiere-collecte',
     'publie' => 'cal-publie',
 ];
@@ -70,6 +71,7 @@ $calendarStageSchemeMap = [
     'cal-production-attente' => 'production_attente',
     'cal-validation-attente' => 'validation_attente',
     'cal-publication-attente' => 'publication_attente',
+    'cal-publication-partielle' => 'publication_partielle',
     'cal-premiere-collecte' => 'premiere_collecte',
     'cal-publie' => 'publie',
 ];
@@ -122,6 +124,7 @@ if (!function_exists('cal_global_stage_class')) {
             'cal-production-attente' => 'cal-production-attente',
             'cal-validation-attente' => 'cal-validation-attente',
             'cal-publication-attente' => 'cal-publication-attente',
+            'cal-publication-partielle' => 'cal-publication-partielle',
             'cal-publie' => 'cal-publie',
             'cal-premiere-collecte' => 'cal-premiere-collecte',
             
@@ -255,6 +258,7 @@ if (!function_exists('cal_global_type_icon')) {
     </form>
 
     <div class="chips-row" style="margin-bottom:10px; display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
+        <span class="chip calendar-reminder-legend"><span aria-hidden="true"></span>Repère éditorial · non programmé</span>
         <?php foreach ($calendarColorScheme as $stateKey => $palette): ?>
             <?php $cssKey = (string) ($calendarCssVarMap[$stateKey] ?? 'cal-non-rempli'); ?>
             <span class="chip" style="background: var(--<?= htmlspecialchars($cssKey) ?>-bg); border-color: var(--<?= htmlspecialchars($cssKey) ?>-border); color: var(--<?= htmlspecialchars($cssKey) ?>-text);">
@@ -273,6 +277,9 @@ if (!function_exists('cal_global_type_icon')) {
     $gridEnd = clone $monthEnd;
     $gridEnd->modify('sunday this week');
     $itemsByDate = (array) ($globalMonthCalendar['items_by_date'] ?? []);
+    $editorialCalendar = TogoleseEditorialCalendar::calendarEvents($monthRaw);
+    $editorialRemindersByDate = (array) ($editorialCalendar['by_date'] ?? []);
+    $monthEditorialReminders = (array) ($editorialCalendar['month_reminders'] ?? []);
     $groupByClient = (($filters['group_by_client'] ?? '0') === '1');
     $dayLabels = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
     ?>
@@ -290,14 +297,17 @@ if (!function_exists('cal_global_type_icon')) {
         while ($cursor <= $gridEnd):
             $dateKey = $cursor->format('Y-m-d');
             $items = (array) ($itemsByDate[$dateKey] ?? []);
+            $editorialDayReminders = (array) ($editorialRemindersByDate[$dateKey] ?? []);
             $outside = $cursor->format('Y-m') !== $monthStart->format('Y-m');
         ?>
             <article class="global-calendar-cell<?= $outside ? ' is-outside' : '' ?>">
                 <div class="global-calendar-date"><?= htmlspecialchars($cursor->format('d/m/Y')) ?></div>
-                <?php if (empty($items)): ?>
+                <?php if (empty($items) && empty($editorialDayReminders)): ?>
                     <div class="mini-text">Aucun contenu planifie</div>
                 <?php else: ?>
                     <div class="global-calendar-items">
+                        <?php foreach ($editorialDayReminders as $reminder): ?><div class="global-calendar-reminder global-calendar-reminder-inline" title="<?= htmlspecialchars((string) ($reminder['source'] ?? 'Calendrier éditorial')) ?>"><span class="calendar-event-swatch reminder"></span><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?> · non programmé</div><?php endforeach; ?>
+                        <?php if (!empty($items)): ?>
                         <?php if ($groupByClient): ?>
                             <?php
                             $clientGroups = [];
@@ -313,6 +323,7 @@ if (!function_exists('cal_global_type_icon')) {
                                     'cal-publie' => 0,
                                     'cal-premiere-collecte' => 1,
                                     'cal-publication-attente' => 2,
+                        'cal-publication-partielle' => 3,
                                     'cal-validation-attente' => 3,
                                     'cal-montage-attente' => 4,
                                     'cal-production-attente' => 4,
@@ -362,6 +373,7 @@ if (!function_exists('cal_global_type_icon')) {
                                 </a>
                             <?php endforeach; ?>
                         <?php endif; ?>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </article>
@@ -370,6 +382,7 @@ if (!function_exists('cal_global_type_icon')) {
         endwhile;
         ?>
     </div>
+    <?php if ($monthEditorialReminders): ?><aside class="calendar-month-reminders"><strong>Temps forts du mois à confirmer · Togo</strong><ul><?php foreach ($monthEditorialReminders as $reminder): ?><li title="<?= htmlspecialchars((string) ($reminder['source'] ?? 'Calendrier éditorial')) ?>"><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?></li><?php endforeach; ?></ul><small>Repères non programmés; confirmez les dates et l’occurrence locale avant d’en faire une publication.</small></aside><?php endif; ?>
     </div>
     </div><!-- /global-calendar-body -->
 </section>

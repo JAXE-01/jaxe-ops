@@ -1,6 +1,10 @@
 <?php
 $eventsByDate = is_array($eventsByDate ?? null) ? $eventsByDate : [];
 $itemsByDate = is_array($itemsByDate ?? null) ? $itemsByDate : [];
+$calendarRemindersByDate = is_array($calendarRemindersByDate ?? null) ? $calendarRemindersByDate : [];
+$monthEditorialReminders = is_array($monthEditorialReminders ?? null) ? $monthEditorialReminders : [];
+$calendarDates = array_values(array_unique(array_merge(array_keys($itemsByDate), array_keys($calendarRemindersByDate))));
+sort($calendarDates);
 $canManageCalendar = !empty($canManageCalendar);
 $availableMonths = (array) ($availableMonths ?? []);
 $requestedCalendarView = in_array((string) ($_GET['view'] ?? ''), ['month', 'week', 'list'], true) ? (string) $_GET['view'] : 'month';
@@ -45,6 +49,8 @@ function publication_board_row_url($baseUrl, $deliverableId) {
 }
 ?>
 
+<?php $navPlan = $plan; $selectedMonth = substr((string) ($plan['periode_mois'] ?? ''), 0, 7); $activeProjectSection = 'calendar'; require __DIR__ . '/project-sections-nav.php'; ?>
+
 <section class="panel">
     <div class="panel-head">
         <div>
@@ -52,6 +58,14 @@ function publication_board_row_url($baseUrl, $deliverableId) {
             <p class="panel-subtitle">Mois de travail : <?= htmlspecialchars(date('F Y', strtotime((string) ($plan['periode_mois'] ?? date('Y-m-01'))))) ?>. Les contenus publiés indiquent aussi leur date réelle.</p>
         </div>
         <a class="button secondary" href="<?= htmlspecialchars((string) ($returnTo ?? route_url('/calendrier'))) ?>">Retour au projet</a>
+    </div>
+
+    <div class="project-content-view-switch" role="group" aria-label="Affichage du projet">
+        <?php foreach (['list' => 'Liste', 'kanban' => 'Kanban', 'gallery' => 'Galerie'] as $boardViewKey => $boardViewLabel): ?>
+            <?php $boardViewUrl = route_url('/calendrier/projet/' . (int) ($project['id'] ?? 0)) . '?' . http_build_query(['month' => $monthQuery, 'view' => $boardViewKey]); ?>
+            <a href="<?= htmlspecialchars($boardViewUrl) ?>" class="<?= ($activeProjectView ?? '') === $boardViewKey ? 'is-active' : '' ?>" <?= ($activeProjectView ?? '') === $boardViewKey ? 'aria-current="page"' : '' ?>><?= htmlspecialchars($boardViewLabel) ?></a>
+        <?php endforeach; ?>
+        <a class="is-active" aria-current="page" href="<?= htmlspecialchars($publicationCalendarAction) ?>">Calendrier</a>
     </div>
 
     <nav class="publication-calendar-controls" aria-label="Affichage du calendrier">
@@ -67,6 +81,19 @@ function publication_board_row_url($baseUrl, $deliverableId) {
             <?php if ($previousMonthUrl !== ''): ?><a class="button secondary" href="<?= htmlspecialchars($previousMonthUrl) ?>" aria-label="Mois précédent">← Mois</a><?php endif; ?><?php if ($nextMonthUrl !== ''): ?><a class="button secondary" href="<?= htmlspecialchars($nextMonthUrl) ?>" aria-label="Mois suivant">Mois →</a><?php endif; ?>
         </div>
     </nav>
+
+    <div class="calendar-event-legend" aria-label="Légende du calendrier">
+        <span><i class="calendar-event-swatch reminder"></i>Repère éditorial · non programmé</span>
+        <span><i class="calendar-event-swatch scheduled"></i>Publication programmée</span>
+        <span><i class="calendar-event-swatch published"></i>Publication confirmée</span>
+    </div>
+    <?php if (!empty($monthEditorialReminders)): ?>
+        <aside class="calendar-month-reminders" aria-labelledby="calendar-month-reminders-title">
+            <h3 id="calendar-month-reminders-title">Temps forts du mois à confirmer · Togo</h3>
+            <ul><?php foreach ($monthEditorialReminders as $reminder): ?><li title="<?= htmlspecialchars((string) ($reminder['source'] ?? 'Calendrier éditorial')) ?>"><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?></li><?php endforeach; ?></ul>
+            <small>Ces repères ne créent ni publication ni date planifiée. Confirmez l’événement et sa date auprès d’une source locale avant de programmer.</small>
+        </aside>
+    <?php endif; ?>
 
     <div class="publication-calendar-filters">
         <label class="field"><span>Type de contenu</span><select data-publication-filter="type"><option value="">Tous les types</option><?php foreach (['Visuel', 'Video'] as $type): ?><option value="<?= htmlspecialchars($type) ?>"><?= htmlspecialchars($type === 'Video' ? 'Vidéo' : $type) ?></option><?php endforeach; ?></select></label>
@@ -87,11 +114,13 @@ function publication_board_row_url($baseUrl, $deliverableId) {
             $event = $eventsByDate[$dateKey] ?? null;
             $inCurrentMonth = $cursor->format('Y-m') === $monthStart->format('Y-m');
             $dayItems = (array) ($itemsByDate[$dateKey] ?? []);
+            $dayReminders = (array) ($calendarRemindersByDate[$dateKey] ?? []);
             $dayTypes = array_values(array_unique(array_map(static fn($item) => (string) ($item['type_livrable'] ?? ''), $dayItems)));
             $dayChannels = array_values(array_unique(array_map(static fn($item) => (string) ($item['canal'] ?? ''), $dayItems)));
         ?>
-            <button type="button" class="publication-day-card<?= $inCurrentMonth ? '' : ' is-outside-month' ?>" data-day-open="<?= htmlspecialchars($dateKey) ?>" data-items="<?= htmlspecialchars((string) json_encode(array_map(static fn($item) => ['type' => (string) ($item['type_livrable'] ?? ''), 'channel' => (string) ($item['canal'] ?? '')], $dayItems), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
+            <button type="button" class="publication-day-card<?= $inCurrentMonth ? '' : ' is-outside-month' ?><?= $dayReminders ? ' has-calendar-reminder' : '' ?>" data-day-open="<?= htmlspecialchars($dateKey) ?>" data-has-reminder="<?= $dayReminders ? '1' : '0' ?>" data-items="<?= htmlspecialchars((string) json_encode(array_map(static fn($item) => ['type' => (string) ($item['type_livrable'] ?? ''), 'channel' => (string) ($item['canal'] ?? '')], $dayItems), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
                 <span class="detail-label"><?= htmlspecialchars($cursor->format('d/m/Y')) ?></span>
+                <?php foreach ($dayReminders as $reminder): ?><span class="publication-calendar-reminder" title="<?= htmlspecialchars((string) ($reminder['source'] ?? 'Repère éditorial')) ?>"><i class="calendar-event-swatch reminder"></i><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?></span><?php endforeach; ?>
                 <?php if ($event): ?>
                     <span class="status-badge status-en-cours" data-day-count><?= htmlspecialchars((string) ($event['total'] ?? 0)) ?> contenu(x)</span>
                     <span class="chips-row">
@@ -110,9 +139,10 @@ function publication_board_row_url($baseUrl, $deliverableId) {
     </div>
     <?php else: ?>
     <div class="publication-calendar-list" data-publication-list>
-        <?php foreach ($itemsByDate as $dateKey => $dayItems): ?>
-            <?php if (!$dayItems) continue; ?>
-            <section class="publication-calendar-list-day"><h3><?= htmlspecialchars(date('l d/m/Y', strtotime((string) $dateKey))) ?></h3><div class="file-list">
+        <?php foreach ($calendarDates as $dateKey): $dayItems = (array) ($itemsByDate[$dateKey] ?? []); $dayReminders = (array) ($calendarRemindersByDate[$dateKey] ?? []); ?>
+            <section class="publication-calendar-list-day" data-has-reminder="<?= $dayReminders ? '1' : '0' ?>"><h3><?= htmlspecialchars(date('l d/m/Y', strtotime((string) $dateKey))) ?></h3>
+            <?php foreach ($dayReminders as $reminder): ?><p class="publication-calendar-reminder"><i class="calendar-event-swatch reminder"></i><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?> · repère non programmé</p><?php endforeach; ?>
+            <div class="file-list">
                 <?php foreach ($dayItems as $item): ?><article class="detail-card" data-publication-item data-type="<?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?>" data-channel="<?= htmlspecialchars((string) ($item['canal'] ?? '')) ?>">
                     <span class="detail-label"><?= htmlspecialchars((string) ($item['type_livrable'] ?? 'Contenu')) ?> · <?= htmlspecialchars((string) ($item['canal'] ?? 'Canal')) ?></span><div class="detail-value"><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></div>
                     <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date programmée : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
@@ -120,7 +150,7 @@ function publication_board_row_url($baseUrl, $deliverableId) {
                 </article><?php endforeach; ?>
             </div></section>
         <?php endforeach; ?>
-        <?php if (!$itemsByDate): ?><p class="empty-state">Aucun contenu planifié pour ce mois.</p><?php endif; ?>
+        <?php if (!$calendarDates): ?><p class="empty-state">Aucun contenu planifié ni repère daté pour ce mois.</p><?php endif; ?>
     </div>
     <?php endif; ?>
 </section>
@@ -189,8 +219,22 @@ endwhile;
 <style>
 .publication-calendar-controls,.publication-calendar-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .publication-calendar-controls{margin:0 0 12px}.publication-calendar-views{justify-content:flex-start}
+.calendar-event-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 12px;padding:9px 12px;border:1px solid #e5ebf2;border-radius:10px;background:#fff;font-size:.8rem;color:#526981}
+.calendar-event-legend span{display:inline-flex;align-items:center;gap:6px}
+.calendar-event-swatch{display:inline-block;width:11px;height:11px;flex:0 0 11px;border:1px solid;border-radius:50%}
+.calendar-event-swatch.reminder{background:#fff0d9;border-color:#e1a64f}
+.calendar-event-swatch.scheduled{background:#dcebfa;border-color:#7ba7d4}
+.calendar-event-swatch.published{background:#e4f6ec;border-color:#8dcfaf}
+.publication-calendar-reminder{display:flex;align-items:flex-start;gap:6px;width:100%;padding:5px 7px;border:1px solid #e1a64f;border-radius:7px;background:#fff0d9;color:#805516;font-size:.72rem;line-height:1.3}
+.publication-calendar-reminder .calendar-event-swatch{margin-top:2px}
+.calendar-month-reminders{margin:0 0 14px;padding:12px 15px;border:1px solid #e1a64f;border-radius:12px;background:#fffdf7;color:#526981}
+.calendar-month-reminders h3{margin:0 0 8px;font-size:1rem;color:#243b53}
+.calendar-month-reminders ul{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 7px;padding-left:18px}
+.calendar-month-reminders li{font-size:.82rem}
+.calendar-month-reminders small{font-size:.75rem;color:#6c7c92}
 .publication-calendar-filters{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}.publication-calendar-filters .field{min-width:min(220px,100%)}
 .publication-calendar-list{display:grid;gap:14px}.publication-calendar-list-day h3{margin:0 0 8px}.publication-calendar-list .file-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.publication-calendar-list .detail-card{display:grid;gap:8px}
+.publication-day-card.has-calendar-reminder{border-color:#e1a64f;background:#fffdf7}
 .publication-month-grid.is-week-view{grid-template-rows:auto}.publication-month-grid.is-week-view .publication-day-card{min-height:200px}
 .publication-day-card[hidden],[data-publication-item][hidden],.publication-calendar-list-day[hidden]{display:none!important}
 .publication-weekdays {
@@ -329,7 +373,7 @@ endwhile;
                 var pairs = [];
                 try { pairs = JSON.parse(day.getAttribute('data-items') || '[]'); } catch (e) { pairs = []; }
                 var matched = pairs.filter(function (item) { return (!typeFilter || item.type === typeFilter) && (!channelFilter || item.channel === channelFilter); });
-                day.hidden = !!(typeFilter || channelFilter) && matched.length === 0;
+                day.hidden = !!(typeFilter || channelFilter) && matched.length === 0 && day.getAttribute('data-has-reminder') !== '1';
                 var count = day.querySelector('[data-day-count]');
                 if (count) count.textContent = matched.length + ' contenu(x)';
             });
@@ -337,7 +381,7 @@ endwhile;
                 item.hidden = !!((typeFilter && item.getAttribute('data-type') !== typeFilter) || (channelFilter && item.getAttribute('data-channel') !== channelFilter));
             });
             document.querySelectorAll('.publication-calendar-list-day').forEach(function (day) {
-                day.hidden = !day.querySelector('[data-publication-item]:not([hidden])');
+                day.hidden = !day.querySelector('[data-publication-item]:not([hidden])') && day.getAttribute('data-has-reminder') !== '1';
             });
         });
     });

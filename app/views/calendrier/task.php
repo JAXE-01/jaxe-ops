@@ -313,33 +313,33 @@ foreach ([$validationInterneTask, $validationClientTask] as $validationTask) {
 
 function task_action_title($taskType) {
     if ($taskType === 'Brief') {
-        return 'Action a effectuer: rediger le brief';
+        return 'Rédiger le brief';
     }
     if ($taskType === 'Script') {
-        return 'Action a effectuer: rediger le script';
+        return 'Préparer le script';
     }
     if ($taskType === 'Production') {
-        return 'Action a effectuer: produire le visuel';
+        return 'Créer le visuel';
     }
     if ($taskType === 'Tournage') {
-        return 'Action a effectuer: renseigner le stockage des rush';
+        return 'Renseigner le stockage des rushes';
     }
     if ($taskType === 'Montage') {
-        return 'Action a effectuer: monter la video';
+        return 'Monter la vidéo';
     }
     if ($taskType === 'Validation interne') {
-        return 'Action a effectuer: valider en interne';
+        return 'Valider en interne';
     }
     if ($taskType === 'Validation client') {
-        return 'Action a effectuer: valider avec le client';
+        return 'Valider avec le client';
     }
     if ($taskType === 'Publication') {
-        return 'Action a effectuer: planifier ou publier';
+        return 'Planifier ou publier';
     }
     if ($taskType === 'Collecte KPI') {
-        return 'Action a effectuer: enregistrer les resultats';
+        return 'Saisir les résultats';
     }
-    return 'Action a effectuer';
+    return 'Action à réaliser';
 }
 
 function task_action_subtitle($taskType) {
@@ -390,11 +390,11 @@ function task_completion_note($taskType, $task) {
     return 'La sauvegarde conserve ton avancement. Le statut final doit rester reserve au travail complet.';
 }
 ?>
-<section class="panel task-workspace-hero" data-page-client="<?= htmlspecialchars($task['client_nom']) ?>">
+<section class="panel task-workspace-hero" data-page-client="<?= htmlspecialchars($task['client_nom']) ?>" data-page-project="<?= htmlspecialchars($task['projet_nom']) ?>" data-page-stage="<?= htmlspecialchars($taskType) ?>" data-page-status="<?= htmlspecialchars($taskStatusDisplay) ?>" data-page-owner="<?= htmlspecialchars((string) ($task['auteur_nom'] ?: 'Non assigné')) ?>" data-page-deadline="<?= htmlspecialchars((string) ($task['deadline'] ?: 'Non définie')) ?>">
     <div class="panel-head">
         <div>
-            <h2><?= htmlspecialchars($task['titre']) ?></h2>
-            <p class="panel-subtitle task-context-title"><strong><?= htmlspecialchars($task['client_nom']) ?></strong><span><?= htmlspecialchars($task['projet_nom']) ?><?= !empty($task['periode_mois']) ? ' · ' . htmlspecialchars(date('F Y', strtotime($task['periode_mois']))) : '' ?></span></p>
+            <h2><?= htmlspecialchars((string) (($task['livrable_titre'] ?? '') ?: ($task['titre'] ?? 'Tâche'))) ?></h2>
+            <p class="panel-subtitle task-context-title"><strong><?= htmlspecialchars($task['client_nom']) ?></strong><span><?= htmlspecialchars($task['projet_nom']) ?><?= !empty($task['periode_mois']) ? ' · ' . htmlspecialchars(date('F Y', strtotime($task['periode_mois']))) : '' ?></span><span class="task-stage-context">Étape · <?= htmlspecialchars($taskType) ?></span></p>
         </div>
         <div class="toolbar-actions">
             <?php if (!empty($previousTaskUrl)): ?>
@@ -413,10 +413,37 @@ function task_completion_note($taskType, $task) {
     <div class="detail-grid">
         <article class="detail-card"><span class="detail-label">Type</span><div class="detail-value"><?= htmlspecialchars($taskType) ?></div></article>
         <article class="detail-card"><span class="detail-label">Statut</span><div class="detail-value"><?= htmlspecialchars($taskStatusDisplay) ?></div></article>
-        <article class="detail-card"><span class="detail-label">Deadline</span><div class="detail-value"><?= htmlspecialchars((string) ($task['deadline'] ?: 'N/A')) ?></div></article>
+        <article class="detail-card"><span class="detail-label">Échéance</span><div class="detail-value"><?= htmlspecialchars((string) ($task['deadline'] ?: 'Non définie')) ?></div></article>
         <article class="detail-card"><span class="detail-label">Responsable</span><div class="detail-value"><?php if ($canReassignTask && !empty($reassignmentOptions)): ?><button type="button" class="detail-value-button" data-open-reassign-panel="1"><?= htmlspecialchars((string) ($task['auteur_nom'] ?: 'Non assigne')) ?></button><?php else: ?><?= htmlspecialchars((string) ($task['auteur_nom'] ?: 'Non assigne')) ?><?php endif; ?></div></article>
     </div>
 </section>
+<script>
+(function () {
+    var context = document.querySelector('.task-workspace-hero');
+    var titleBlock = document.querySelector('.topbar > div:first-child');
+    if (!context || !titleBlock || titleBlock.querySelector('[data-task-header-context]')) return;
+    var client = context.dataset.pageClient || '';
+    var project = context.dataset.pageProject || '';
+    var clientLine = document.createElement('span');
+    clientLine.className = 'topbar-client';
+    clientLine.textContent = [client, project].filter(Boolean).join(' · ');
+    titleBlock.appendChild(clientLine);
+    var meta = document.createElement('span');
+    meta.className = 'topbar-task-meta';
+    meta.dataset.taskHeaderContext = '1';
+    meta.setAttribute('role', 'group');
+    meta.setAttribute('aria-label', 'Contexte de la tâche');
+    var full = [
+        'Étape · ' + (context.dataset.pageStage || 'Tâche'),
+        'Statut · ' + (context.dataset.pageStatus || 'Inconnu'),
+        'Responsable · ' + (context.dataset.pageOwner || 'Non assigné'),
+        'Échéance · ' + (context.dataset.pageDeadline || 'Non définie')
+    ];
+    meta.textContent = full.join(' · ');
+    meta.title = full.join(' — ');
+    titleBlock.appendChild(meta);
+})();
+</script>
 
 <?php if (in_array($taskType, ['Production', 'Montage', 'Validation interne'], true)): ?>
     <section class="panel inset-panel task-validation-notification">

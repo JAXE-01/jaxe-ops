@@ -657,6 +657,17 @@ usort($priorityRows, static function ($left, $right) {
 
 <?php if ($activeSection === 'appearance'): ?>
 <section class="panel">
+    <div class="panel-head"><div><h2>Affichage par défaut des projets</h2><p class="panel-subtitle">Ce choix est personnel et suit votre compte. Vous pouvez toujours changer de vue depuis un projet.</p></div></div>
+    <form method="post" class="form-grid settings-form-grid">
+        <input type="hidden" name="section" value="appearance">
+        <input type="hidden" name="settings_action" value="save_project_default_view">
+        <label class="field"><span>Vue à l’ouverture d’un projet</span><select name="project_default_view">
+            <?php foreach (['kanban' => 'Kanban', 'list' => 'Liste', 'gallery' => 'Galerie', 'calendar' => 'Calendrier'] as $viewValue => $viewLabel): ?><option value="<?= htmlspecialchars($viewValue) ?>" <?= ($projectDefaultView ?? 'kanban') === $viewValue ? 'selected' : '' ?>><?= htmlspecialchars($viewLabel) ?></option><?php endforeach; ?>
+        </select></label>
+        <div class="form-actions"><button class="button" type="submit">Enregistrer ma préférence</button></div>
+    </form>
+</section>
+<section class="panel">
     <div class="panel-head">
         <div>
             <h2>Apercus et options de modification des couleurs</h2>

@@ -2261,6 +2261,12 @@ textarea {
     color: var(--cal-publication-attente-text, #1c5d8f);
 }
 
+.global-calendar-item.cal-publication-partielle {
+    border-color: var(--cal-publication-partielle-border, #e1a64f);
+    background: var(--cal-publication-partielle-bg, #fff0d9);
+    color: var(--cal-publication-partielle-text, #a96815);
+}
+
 .global-calendar-item.cal-publie {
     border-color: var(--cal-publie-border, #8dcfaf);
     background: var(--cal-publie-bg, #e4f6ec);

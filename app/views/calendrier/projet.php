@@ -90,13 +90,13 @@ function calendrier_task_status_label(array $task) {
             <a class="button secondary calendar-icon-action" href="<?= htmlspecialchars(route_url('/projet/edit/' . $project['id']) . '?return_to=' . urlencode($currentReturn)) ?>" title="Modifier le projet" aria-label="Modifier le projet"><span aria-hidden="true">✎</span></a>
             <a class="button secondary calendar-icon-action" href="<?= htmlspecialchars(route_url('/projet/extend/' . $project['id']) . '?return_to=' . urlencode($currentReturn)) ?>" title="Prolonger d un mois" aria-label="Prolonger d un mois"><span aria-hidden="true">＋</span></a>
             <a class="button secondary calendar-icon-action" href="<?= htmlspecialchars(route_url('/projet/regenerate/' . $project['id']) . '?return_to=' . urlencode($currentReturn)) ?>" title="Resynchroniser le pipeline" aria-label="Resynchroniser le pipeline"><span aria-hidden="true">⟳</span></a>
-            <a class="button secondary calendar-icon-action" href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '')) ?>" title="Calendrier publication" aria-label="Calendrier publication"><span aria-hidden="true">▦</span></a>
+            <a class="button secondary calendar-icon-action" href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . $project['id']) . '?' . http_build_query(['month' => substr((string) ($selectedMonth ?? ''), 0, 7), 'view' => 'month', 'board_view' => $activeProjectView ?? $defaultProjectView ?? 'kanban'])) ?>" title="Calendrier publication" aria-label="Calendrier publication"><span aria-hidden="true">▦</span></a>
             <a class="button secondary calendar-icon-action" href="<?= htmlspecialchars(route_url('/calendrier/client/' . $project['client_id'])) ?>" title="Retour au client" aria-label="Retour au client"><span aria-hidden="true">↩</span></a>
         </div>
     </div>
     <details class="project-month-options"><summary title="Choisir parmi les mois du projet">Mois du projet</summary><?php if (!empty($availableMonths)): ?>
         <form method="get" action="<?= htmlspecialchars(route_url('/calendrier/projet/' . $project['id'])) ?>" class="list-toolbar" data-calendar-async-form>
-            <input type="hidden" name="view" value="<?= htmlspecialchars(in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : 'list') ?>" data-project-view-state>
+            <input type="hidden" name="view" value="<?= htmlspecialchars($activeProjectView ?? $defaultProjectView ?? 'kanban') ?>" data-project-view-state>
             <label class="field toolbar-field">
                 <span>Mois</span>
                 <select name="month">
@@ -114,13 +114,7 @@ function calendrier_task_status_label(array $task) {
     <?php endif; ?></details>
 </section>
 
-<nav class="project-sections-nav" aria-label="Sections du projet">
-    <a href="#project-overview">Vue d’ensemble</a>
-    <?php if (!empty($canViewStrategy)): ?><a href="<?= htmlspecialchars(route_url('/matrix') . '?client_id=' . (int) $project['client_id'] . '&project_id=' . (int) $project['id'] . '&month=' . urlencode(substr((string) ($selectedMonth ?? ''), 0, 7))) ?>">Stratégie</a><?php endif; ?>
-    <a href="#project-contents">Contenus</a>
-    <a href="<?= htmlspecialchars(route_url('/calendrier/publicationCalendar/' . (int) $project['id']) . ($selectedMonth ? '?month=' . urlencode($selectedMonth) : '')) ?>">Calendrier</a>
-    <?php if (!empty($canViewProjectResults)): ?><a href="<?= htmlspecialchars(route_url('/reporting-metric') . '?project_id=' . (int) $project['id']) ?>">Résultats</a><?php endif; ?>
-</nav>
+<?php $activeProjectSection = 'contents'; require __DIR__ . '/project-sections-nav.php'; ?>
 
 <div id="project-contents"></div>
 <div id="project-calendar-board" data-calendar-board>

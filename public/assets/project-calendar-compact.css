@@ -1192,6 +1192,7 @@ html {
   cursor: pointer;
 }
 .project-content-view-switch [aria-pressed="true"],
+.project-content-view-switch [aria-current="page"],
 .project-content-view-switch button:hover,
 .project-content-view-switch button:focus-visible,
 .project-content-view-switch a:hover,

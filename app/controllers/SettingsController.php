@@ -72,11 +72,25 @@ class SettingsController extends Controller {
         $canManageSettings = $this->can('settings.manage');
         $canViewIntegrations = $this->can('integrations.view');
         $canManageIntegrations = $this->can('integrations.manage');
+        $projectDefaultView = 'kanban';
+        try {
+            $projectDefaultView = (new UserPreferenceModel())->get((int) ($this->currentUser()['id'] ?? 0), 'project_default_view', 'kanban');
+            if (!in_array($projectDefaultView, ['list', 'kanban', 'gallery', 'calendar'], true)) { $projectDefaultView = 'kanban'; }
+        } catch (Throwable $exception) {
+            // Le réglage reste à Kanban tant que la migration des préférences n’est pas appliquée.
+        }
 
         if ($this->isPost()) {
             try {
                 $action = $_POST['settings_action'] ?? '';
-                if ($action === 'reset_defaults') {
+                if ($action === 'save_project_default_view') {
+                    $view = (string) ($_POST['project_default_view'] ?? 'kanban');
+                    if (!in_array($view, ['list', 'kanban', 'gallery', 'calendar'], true)) { throw new RuntimeException('Sélectionnez un affichage de projet valide.'); }
+                    (new UserPreferenceModel())->save((int) ($this->currentUser()['id'] ?? 0), 'project_default_view', $view);
+                    $projectDefaultView = $view;
+                    $this->flash('success', 'Affichage par défaut du projet enregistré pour votre compte.');
+                    $activeSection = 'appearance';
+                } elseif ($action === 'reset_defaults') {
                     $this->requirePermission('settings.manage');
                     $this->settingsModel->resetProjectDefaults();
                     $this->flash('success', 'Valeurs par defaut reinitialisees.');
@@ -257,6 +271,7 @@ class SettingsController extends Controller {
             'brandingConfig' => $brandingConfig,
             'calendarColorScheme' => $calendarColorScheme,
             'calendarColorDefaults' => $calendarColorDefaults,
+            'projectDefaultView' => $projectDefaultView,
             'permissionGroups' => $permissionGroups,
             'rolePermissionMatrix' => $rolePermissionMatrix,
             'selectedOverrideUserId' => $selectedOverrideUserId,

@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Exécution des lots UX 11 et 12 sur `codex/strax-v3.0-refonte-ux`.
+Exécution des lots UX 13 à 15 sur `codex/strax-v3.0-refonte-ux`.
 
 ## Objectif
 
-Corriger les états d’accès attendus sur Mon équipe et Accès agence sans élargir les permissions; intégrer le mois de travail à l’en-tête et réduire les libellés contextuels. Recetter les rôles sur MySQL quand la base locale sera accessible.
+Définir Kanban par défaut et la préférence personnelle, maintenir des vues partageables avec navigation navigateur, simplifier la fiche tâche, et clarifier les indicateurs/repères calendaires sans confondre rappel, programmation, publication partielle ou confirmation.
 
 ## Travail réalisé
 
@@ -22,6 +22,9 @@ Corriger les états d’accès attendus sur Mon équipe et Accès agence sans é
 - Audit complémentaire des demandes du 13 décembre et plan des lots 11 à 27 ajoutés dans `docs/ui-ux/roadmap-v3.md`. Les constats sont distingués des hypothèses qui nécessitent MySQL, comptes multi-profils ou documentation fournisseur à jour.
 - Lot 11 : les services d’équipe et d’accès agence ne lèvent plus une exception lors de l’absence d’organisation; les écrans montrent un état explicite. Accès agence affiche un état 403 clair pour un rôle non administrateur. Les contrôles de permission `users.view`, `users.manage` et Owner/Admin restent inchangés; les méthodes d’écriture d’équipe refusent toujours l’absence d’organisation.
 - Lot 12 : le sélecteur du mois est intégré au côté droit de l’en-tête, avec conservation de l’URL et du contexte. Le champ contextuel « Type de livrable/visuel » est raccourci en « Type ». Les contrôles de chargement/sauvegarde existants sont conservés.
+- Lot 13 : Kanban est le défaut; préférence personnelle ajoutée à Paramètres > Apparence via `user_preferences`. Le sélecteur Liste/Kanban/Galerie/Calendrier est partagé entre les pages tableau et calendrier. Les vues du tableau sont encodées dans `view`, supportent Retour/Avancer et le retour du calendrier conserve mois/vue. Une navigation des sections projet est partagée sur tableau et calendrier avec liens et permissions existants; stratégie/résultats restent sur leurs routes dédiées.
+- Lot 14 : le titre du contenu et le contexte client/projet/étape/statut/responsable/échéance sont regroupés dans l’en-tête de la fiche; les actions principales sont libellées directement sans modifier leurs transitions. L’audit des capacités et rôles est dans `docs/ui-ux/lots-13-15-audit.md`.
+- Lot 15 : les rappels TG datés et mensuels s’affichent sur calendrier global et calendrier publication en couleur de repère non programmé, avec provenance et consigne de confirmation. Les publications partielles/échouées ont une couleur et un état propres; la métrique de complétion par projet est filtrée sur les tâches Calendrier.
 
 ## Fichiers importants
 
@@ -38,7 +41,7 @@ Corriger les états d’accès attendus sur Mon équipe et Accès agence sans é
 
 ## État actuel
 
-Les lots 11 et 12 sont modifiés localement. La syntaxe PHP des fichiers concernés et `git diff --check` passent. Les tests MySQL et la recette navigateur des états par profil ne sont pas réalisés. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, migration ou modification de données n’a été effectué.
+Les lots 11/12 sont livrés dans le commit antérieur. Les lots 13 à 15 sont prêts localement sur `codex/strax-v3.0-refonte-ux`; ils ajoutent la migration `20261213_002_user_preferences.sql`, non appliquée. Lint PHP, vérification ciblée du calendrier éditorial et `git diff --check` passent. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, application de migration ou modification de données n’a été effectué.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
@@ -52,7 +55,7 @@ Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partage
 
 ## Prochaine étape
 
-Rétablir l’accès MySQL de recette avec les droits XAMPP appropriés, puis tester Mon équipe et Accès agence avec comptes sans organisation, membre, manager et administrateur; vérifier également les requêtes de lecture. Contrôler le responsive de l’en-tête mois à 360/768/1024/1440 px. Ensuite poursuivre les lots 13 à 27 selon `docs/ui-ux/roadmap-v3.md`. Aucun envoi social réel pendant les recettes.
+Quand MySQL sera disponible : appliquer la migration sur une base de recette; réconcilier les indicateurs globaux et destinations partielles avec les lignes SQL réelles; tester les préférences et URLs Retour/Avancer; contrôler le calendrier TG et les fiches de tâche responsive/clavier. Sections Stratégie/Résultats en panneaux intégrés et recette multi-profils restent à traiter. Puis poursuivre les lots 16 à 27. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -65,3 +68,4 @@ Rétablir l’accès MySQL de recette avec les droits XAMPP appropriés, puis te
 - Lot 11/12 : lint PHP sur contrôleurs, services, vues, layout et fiche tâche : **PASS**; `git diff --check` : **PASS**. Connexion MySQL : **BLOQUÉE**, `mysqld.exe` ne peut pas ouvrir en écriture `ibdata1`/`aria_log_control`; 3306 n’écoute pas.
 - `scripts/database_deploy.php` en mode dry-run : **NON ABOUTI**; `127.0.0.1` ne répond pas et le bootstrap PHP a averti d’un refus d’accès au dossier de session. Aucun `--apply` n’a été passé.
 - Aucune recette MySQL, test de publication ou suite de régression n’a été exécuté. Aucun envoi de publication réelle n’a été déclenché.
+- Lots 13 à 15 : lint PHP des modèles, contrôleurs, helper et vues modifiés : **PASS**; `git diff --check` : **PASS**; helper calendrier confirme les événements fixes et rappels mensuels de décembre 2026 : **PASS**. Migration et recettes MySQL/navigateur : **NON EXÉCUTÉES**, base locale indisponible.

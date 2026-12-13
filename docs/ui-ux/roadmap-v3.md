@@ -23,6 +23,16 @@ Ce document transforme les demandes en lots ordonnés. Il ne certifie pas les co
 
 ## Ordre proposé
 
+## Suivi d’exécution — 13 décembre 2026
+
+| Lot | État | Livré / restant |
+|---|---|---|
+| 13 — Espace projet et préférences de vue | Partiel | Défaut Kanban, préférence personnelle et sélecteurs de vues partageables ajoutés. Stratégie et Résultats gardent leurs routes dédiées; leur intégration en sections embarquées reste à faire. Migration non appliquée et navigation à recetter en navigateur. |
+| 14 — Fiche de tâche simplifiée | Partiel | Contexte de tâche remonté dans l’en-tête et libellés d’action raccourcis. La matrice rôle/statut complète et les contrôles clavier/responsive restent à recetter avec plusieurs profils. |
+| 15 — Calendrier, indicateurs et jours fériés | Partiel | Définitions KPI documentées, jointure de complétion calendrier corrigée, rappels TG séparés des publications planifiées/confirmées et état partiel ajouté. Réconciliation SQL et recette des destinations restent bloquées par MySQL local indisponible. |
+
+Les changements de code et leurs limites sont détaillés dans `docs/ui-ux/lots-13-15-audit.md`.
+
 Chaque lot comprend d’abord l’audit et les critères d’acceptation, puis les changements ciblés et la recette. Les lots marqués **bloqués par MySQL** nécessitent une base de recette isolée et des utilisateurs synthétiques avant certification.
 
 | Lot | Priorité | Périmètre et proposition | Dépendances / sortie attendue |
