@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Audit complémentaire et plan de lots V3, branche `codex/strax-v3.0-refonte-ux`.
+Exécution des lots UX 11 et 12 sur `codex/strax-v3.0-refonte-ux`.
 
 ## Objectif
 
-Organiser les nouvelles demandes UX/fonctionnelles en lots exploitables et préparer leur exécution incrémentale, en conservant les blocages de recette connus et sans envoi réel sur les réseaux.
+Corriger les états d’accès attendus sur Mon équipe et Accès agence sans élargir les permissions; intégrer le mois de travail à l’en-tête et réduire les libellés contextuels. Recetter les rôles sur MySQL quand la base locale sera accessible.
 
 ## Travail réalisé
 
@@ -20,6 +20,8 @@ Organiser les nouvelles demandes UX/fonctionnelles en lots exploitables et prép
 - Lot 10 : contrôle navigateur local en lecture seule d’Accueil et Mon travail aux largeurs 360, 768, 1024 et 1440 px, puis contrôle visuel à 200 % et vérification ponctuelle du focus clavier. Le bouton flottant « Installer Strax » recouvre du contenu à 360–1024 px.
 - Tests isolés réussis : présentation des rapports, métriques Instagram, capacités des adaptateurs sociaux, demandes de validation avec SQLite/mails simulés, contexte de publication UI. Détails dans `docs/ui-ux/lot-10-recette-livraison.md`.
 - Audit complémentaire des demandes du 13 décembre et plan des lots 11 à 27 ajoutés dans `docs/ui-ux/roadmap-v3.md`. Les constats sont distingués des hypothèses qui nécessitent MySQL, comptes multi-profils ou documentation fournisseur à jour.
+- Lot 11 : les services d’équipe et d’accès agence ne lèvent plus une exception lors de l’absence d’organisation; les écrans montrent un état explicite. Accès agence affiche un état 403 clair pour un rôle non administrateur. Les contrôles de permission `users.view`, `users.manage` et Owner/Admin restent inchangés; les méthodes d’écriture d’équipe refusent toujours l’absence d’organisation.
+- Lot 12 : le sélecteur du mois est intégré au côté droit de l’en-tête, avec conservation de l’URL et du contexte. Le champ contextuel « Type de livrable/visuel » est raccourci en « Type ». Les contrôles de chargement/sauvegarde existants sont conservés.
 
 ## Fichiers importants
 
@@ -36,9 +38,9 @@ Organiser les nouvelles demandes UX/fonctionnelles en lots exploitables et prép
 
 ## État actuel
 
-Les changements de code pour ces parcours sont en place. La syntaxe PHP et `git diff --check` passent avec des avertissements Git de conversion LF/CRLF. La migration de l’état incertain doit être appliquée avant d’utiliser le worker mis à jour. La recette avec données MySQL, comptes par rôle et conflits concurrents n’est pas réalisée. Les contrôles responsives du lot 10 sont ponctuels et n’achèvent pas les tests clavier, erreurs, profils ou publication.
+Les lots 11 et 12 sont modifiés localement. La syntaxe PHP des fichiers concernés et `git diff --check` passent. Les tests MySQL et la recette navigateur des états par profil ne sont pas réalisés. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, migration ou modification de données n’a été effectué.
 
-La base MySQL locale reste indisponible (constat du lot 0); `/agency-access` affiche toujours « Aucune organisation active ». Ces points restent reportés selon la consigne jusqu’à ce qu’ils bloquent la suite.
+La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
 Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partagent le même ensemble de livrables; le mode choisi et le mois sont conservés lors du chargement d’un autre mois et au retour de la fiche contenu. Le mode Calendrier conserve le projet/mois. Il n’existe toujours pas de fil général de commentaires distinct de l’historique de validation.
 
@@ -50,7 +52,7 @@ Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partage
 
 ## Prochaine étape
 
-Commencer par le Lot 11 du plan : rétablir une base MySQL de recette isolée et diagnostiquer les erreurs 500 de Mon équipe et Accès agence. Puis exécuter les lots 12 à 27 dans l’ordre et avec les critères de `docs/ui-ux/roadmap-v3.md`. Aucun envoi social réel pendant les recettes. Les lots 10 et suivants ne sont pas tous certifiés terminés.
+Rétablir l’accès MySQL de recette avec les droits XAMPP appropriés, puis tester Mon équipe et Accès agence avec comptes sans organisation, membre, manager et administrateur; vérifier également les requêtes de lecture. Contrôler le responsive de l’en-tête mois à 360/768/1024/1440 px. Ensuite poursuivre les lots 13 à 27 selon `docs/ui-ux/roadmap-v3.md`. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -60,5 +62,6 @@ Commencer par le Lot 11 du plan : rétablir une base MySQL de recette isolée et
 - `git diff --check` : **PASS**; avertissements de conversion LF/CRLF uniquement.
 - Lot 10 : `test-report-presentation.php`, `instagram-metrics-unit-check.php`, `network-adapters-regression-check.php`, `validation_request_regression_check.php` et `social_context_ui_check.cjs` : **PASS**. `reporting-workspace-ui-check.cjs` : Playwright absent. Accueil/Mon travail observés aux quatre largeurs et à 200 %; focus clavier ponctuel visible. Détails et réserves dans `docs/ui-ux/lot-10-recette-livraison.md`.
 - Recettes MySQL multi-rôle : **BLOQUÉES**; `127.0.0.1` ne répond pas. Les scripts s’arrêtent avant leurs assertions.
+- Lot 11/12 : lint PHP sur contrôleurs, services, vues, layout et fiche tâche : **PASS**; `git diff --check` : **PASS**. Connexion MySQL : **BLOQUÉE**, `mysqld.exe` ne peut pas ouvrir en écriture `ibdata1`/`aria_log_control`; 3306 n’écoute pas.
 - `scripts/database_deploy.php` en mode dry-run : **NON ABOUTI**; `127.0.0.1` ne répond pas et le bootstrap PHP a averti d’un refus d’accès au dossier de session. Aucun `--apply` n’a été passé.
 - Aucune recette MySQL, test de publication ou suite de régression n’a été exécuté. Aucun envoi de publication réelle n’a été déclenché.

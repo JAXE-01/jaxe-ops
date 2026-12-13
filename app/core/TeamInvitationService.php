@@ -8,16 +8,20 @@ class TeamInvitationService {
         $this->pdo = Database::getConnection();
         $this->user = $user;
         $this->organization = OrganizationContext::forUser($user) ?: [];
-        if (empty($this->organization['id'])) throw new RuntimeException('Organisation active introuvable.');
     }
 
+    public function organization(): array { return $this->organization; }
+    public function hasOrganization(): bool { return !empty($this->organization['id']); }
+
     public function members(): array {
+        if (!$this->hasOrganization()) { return []; }
         $stmt=$this->pdo->prepare("SELECT tm.id membership_id,tm.membership_role,tm.status,tm.invited_at,tm.joined_at,u.id user_id,u.nom,u.email,u.role,u.statut FROM tenant_memberships tm JOIN users u ON u.id=tm.user_id WHERE tm.tenant_id=:tenant AND tm.organization_id=:org ORDER BY FIELD(tm.status,'Invite','Actif','Suspendu'),u.nom,u.email");
         $stmt->execute(['tenant'=>TenantGuard::tenantId(),'org'=>$this->organization['id']]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function invite(string $name,string $email,string $membershipRole,string $operationalRole,int $organizationId=0): array {
+        $this->requireOrganization();
         $name=trim($name);$email=strtolower(trim($email));
         if($name===''||mb_strlen($name)>100)throw new RuntimeException('Renseignez le nom du collaborateur.');
         if(!filter_var($email,FILTER_VALIDATE_EMAIL)||mb_strlen($email)>120)throw new RuntimeException('Adresse e-mail invalide.');
@@ -42,15 +46,20 @@ class TeamInvitationService {
     }
 
     public function suspend(int $membershipId): void {
+        $this->requireOrganization();
         $stmt=$this->pdo->prepare("UPDATE tenant_memberships SET status='Suspendu' WHERE id=:id AND tenant_id=:tenant AND organization_id=:org AND membership_role<>'Owner'");
         $stmt->execute(['id'=>$membershipId,'tenant'=>TenantGuard::tenantId(),'org'=>$this->organization['id']]);
         if(!$stmt->rowCount())throw new RuntimeException('Accès introuvable ou protégé.');
     }
 
     public function reactivate(int $membershipId): void {
+        $this->requireOrganization();
         $q=$this->pdo->prepare("UPDATE tenant_memberships SET status=CASE WHEN joined_at IS NULL THEN 'Invite' ELSE 'Actif' END WHERE id=:id AND tenant_id=:tenant AND organization_id=:org AND status='Suspendu'");
         $q->execute(['id'=>$membershipId,'tenant'=>TenantGuard::tenantId(),'org'=>$this->organization['id']]);
         if(!$q->rowCount())throw new RuntimeException('Accès inaccessible ou invitation jamais acceptée : une invitation doit être renouvelée.');
+    }
+    private function requireOrganization(): void {
+        if (!$this->hasOrganization()) { throw new RuntimeException('Aucune organisation active. Les accès d’équipe ne peuvent pas être gérés pour ce compte.'); }
     }
     public static function inspect(string $token): ?array {
         if(!preg_match('/^[a-f0-9]{64}$/',$token))return null;

@@ -8,12 +8,17 @@ class AgencyConnectionService {
         $this->pdo = Database::getConnection();
         $this->user = $user;
         $this->organization = OrganizationContext::forUser($user) ?: [];
-        if (empty($this->organization['id'])) { throw new RuntimeException('Aucune organisation active.'); }
     }
 
     public function organization(): array { return $this->organization; }
+    public function canAdminister(): bool {
+        if (empty($this->organization['id'])) { return false; }
+        $role = (string) ($this->organization['membership_role'] ?? '');
+        return OrganizationContext::isPlatformAdmin($this->user) || in_array($role, ['Owner','Admin'], true);
+    }
 
     public function assertCanAdminister(): void {
+        if (empty($this->organization['id'])) { throw new RuntimeException('Aucune organisation active. Votre compte doit être rattaché à une organisation pour gérer les connexions agence-client.'); }
         $role = (string) ($this->organization['membership_role'] ?? '');
         if (!OrganizationContext::isPlatformAdmin($this->user) && !in_array($role, ['Owner','Admin'], true)) {
             throw new RuntimeException('Seul un proprietaire ou administrateur peut gerer les connexions agence.');

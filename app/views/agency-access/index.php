@@ -7,6 +7,9 @@ $scopeFields=static function(array$scope=[])use($scopeLabels,$e){foreach($scopeL
 ?>
 <link rel="stylesheet" href="<?= $e(app_url('/public/assets/agency-access.css')) ?>">
 <link rel="stylesheet" href="<?= $e(app_url('/public/assets/agency-access-density.css')) ?>">
+<?php if(($accessState??'')!==''): ?>
+<section class="access-page"><header class="access-hero"><div><span class="access-kicker">Accès à la fonctionnalité</span><h2><?= ($accessState??'')==='no-organization'?'Aucune organisation active':'Droit de gestion requis' ?></h2><p><?= ($accessState??'')==='no-organization'?'Votre compte n’est rattaché à aucune organisation active. Demandez à un administrateur de vérifier votre rattachement avant de gérer les connexions agence-client.':'Votre rôle actuel ne permet pas de gérer les connexions agence-client. Un propriétaire ou administrateur de l’organisation peut effectuer cette action.' ?></p></div></header></section>
+<?php return; endif; ?>
 <section class="access-page">
  <header class="access-hero"><div><span class="access-kicker">Relations securisees</span><h1>Connexions agence–client</h1><p><?= $isClient?'Vous restez proprietaire de vos donnees et choisissez exactement ce que chaque agence peut utiliser.':'Connectez un client avec son accord et travaillez dans le perimetre qu il vous confie.'?></p></div><span class="access-org-badge"><?= $e($organization['name'])?> · <?= $isClient?'Compte client':($isAgency?'Agence':'Plateforme')?></span></header>
  <div class="access-stats"><article><span>Relations</span><strong><?= count($grants)?></strong></article><article><span>Actives</span><strong><?= $active?></strong></article><article><span>En attente</span><strong><?= $pending?></strong></article><article><span>Principe</span><strong>Acces minimal</strong></article></div>

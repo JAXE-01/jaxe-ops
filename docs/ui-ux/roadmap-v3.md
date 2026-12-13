@@ -57,6 +57,13 @@ Chaque lot comprend d’abord l’audit et les critères d’acceptation, puis l
 
 ## Risques et choix à trancher pendant les lots
 
+## Avancement des lots 11 et 12 — 13 décembre 2026
+
+- **Lot 11, code :** les pages gèrent explicitement l’absence d’organisation; Accès agence renvoie un état 403 explicite pour les rôles sans droit de gestion. Les permissions existantes (`users.view`, `users.manage`, Owner/Admin) sont conservées. Les opérations d’équipe exigent toujours une organisation.
+- **Lot 11, recette :** non terminée. MySQL reste indisponible : MariaDB ne peut pas écrire `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 est fermé. Ne pas modifier les ACL ni restaurer des fichiers de données dans le cadre de cette correction.
+- **Lot 12, code :** mois de travail intégré à droite du titre, contexte de navigation conservé, champ contextuel raccourci à « Type ». Les indicateurs asynchrones et de sauvegarde déjà présents sont conservés.
+- **Lot 12, recette :** PHP lint et `git diff --check` passent. Recette navigateur responsive, profils et interactions clavier à refaire lorsque le serveur local est démarrable.
+
 - Ne pas traiter l’existence d’un calendrier éditorial comme une obligation d’avoir une matrice ou un brief.
 - Une publication n’est « publiée » que si la destination confirme son résultat; plusieurs destinations d’un même contenu peuvent avoir des états différents.
 - Les fêtes mobiles ou événements récurrents ne doivent pas recevoir une date certaine sans source et année vérifiées; le rappel peut être visible avant confirmation.

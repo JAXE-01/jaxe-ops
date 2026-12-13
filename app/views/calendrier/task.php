@@ -684,7 +684,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     <?php if ($taskType === 'Brief'): ?><small class="field-help">Texte principal définitif à afficher sur le visuel : court, accrocheur, pertinent, clair et sans faute.</small><?php endif; ?>
                 </label>
                 <label class="field">
-                    <span><?= $taskType === 'Brief' ? 'Type de visuel' : 'Type de livrable' ?></span>
+                    <span>Type</span>
                     <input type="text" name="sous_type" value="<?= htmlspecialchars((string) ($_POST['sous_type'] ?? $deliverable['sous_type'] ?? '')) ?>">
                     <?php if ($taskType === 'Brief'): ?><small class="field-help">Ex. visuel statique ou carrousel. Les dimensions se précisent dans « Format du visuel ».</small><?php endif; ?>
                 </label>

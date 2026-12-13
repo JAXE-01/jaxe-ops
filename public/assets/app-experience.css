@@ -667,6 +667,11 @@ details[open] > summary[data-icon-toggle="true"]::before {
 @media (max-width: 760px) {
   .topbar {
     top: 0;
+    flex-wrap: wrap;
+  }
+  .topbar-context-actions {
+    width: 100%;
+    justify-content: space-between;
   }
   .topbar-actions {
     max-width: 52vw;
@@ -675,8 +680,23 @@ details[open] > summary[data-icon-toggle="true"]::before {
   .topbar h1 {
     font-size: 1.15rem !important;
   }
+  .work-month-form {
+    flex-wrap: wrap;
+  }
   .context-help {
     max-width: 26ch;
+  }
+}
+@media (max-width: 420px) {
+  .topbar-context-actions {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .work-month-bar {
+    flex-basis: 100%;
+  }
+  .topbar-actions {
+    max-width: calc(100vw - 72px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

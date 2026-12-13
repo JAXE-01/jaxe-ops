@@ -3,6 +3,11 @@ class TeamController extends Controller {
     public function __construct(){parent::__construct();$this->requirePermission('users.view');}
     public function index(){
         $service=new TeamInvitationService($this->currentUser());
+        if(!$service->hasOrganization()){
+            http_response_code(200);
+            $this->render('team/index',['pageTitle'=>'Mon équipe','members'=>[],'roles'=>[],'previewUrl'=>null,'organizationAvailable'=>false]);
+            return;
+        }
         if($this->isPost()){
             $this->requirePermission('users.manage');
             try{
@@ -19,7 +24,7 @@ class TeamController extends Controller {
             $this->redirect('/team');
         }
         $preview=$_SESSION['team_invitation_preview']??null;unset($_SESSION['team_invitation_preview']);
-        $this->render('team/index',['pageTitle'=>'Mon équipe','members'=>$service->members(),'roles'=>ModuleRegistry::roleOptions(),'previewUrl'=>$preview]);
+        $this->render('team/index',['pageTitle'=>'Mon équipe','members'=>$service->members(),'roles'=>ModuleRegistry::roleOptions(),'previewUrl'=>$preview,'organizationAvailable'=>true]);
     }
     private function absoluteUrl(string $path): string {$scheme=(!empty($_SERVER['HTTPS'])&&strtolower((string)$_SERVER['HTTPS'])!=='off')?'https':'http';return$scheme.'://'.($_SERVER['HTTP_HOST']??'localhost').route_url($path);}
 }

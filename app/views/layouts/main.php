@@ -374,12 +374,13 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
         <?php endif; ?>
     </header>
 
-    <main class="content" id="app-main" tabindex="-1" data-live-refresh="30000"><?php require dirname(__DIR__).'/calendrier/month-context-bar.php'; ?>
+    <main class="content" id="app-main" tabindex="-1" data-live-refresh="30000">
         <header class="topbar">
             <div>
                 <h1><?= htmlspecialchars($pageTitle ?? 'Strax') ?></h1>
             </div>
             <div class="topbar-context-actions" aria-label="Actions de la page">
+                <?php require dirname(__DIR__).'/calendrier/month-context-bar.php'; ?>
                 <nav class="topbar-actions" data-topbar-actions></nav>
                 <div class="page-context">
                 <?php if ($currentUser): ?>

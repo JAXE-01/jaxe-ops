@@ -4,7 +4,15 @@ class AgencyAccessController extends Controller {
 
     public function index() {
         $service=new AgencyConnectionService($this->currentUser());
-        $service->assertCanAdminister();
+        if(empty($service->organization()['id'])){
+            $this->render('agency-access/index',['pageTitle'=>'Connexion agence-client','accessState'=>'no-organization','organization'=>[],'grants'=>[],'agencies'=>[],'activity'=>[],'generatedCode'=>null]);
+            return;
+        }
+        if(!$service->canAdminister()){
+            http_response_code(403);
+            $this->render('agency-access/index',['pageTitle'=>'Connexion agence-client','accessState'=>'forbidden','organization'=>$service->organization(),'grants'=>[],'agencies'=>[],'activity'=>[],'generatedCode'=>null]);
+            return;
+        }
         if($this->isPost()){
             try{$this->handleAction($service);}catch(Throwable$e){$this->flash('error',$e->getMessage());}
             $this->redirect('/agency-access');
