@@ -788,7 +788,7 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
     }
 
     public function syncDeliverableStatus($deliverableId) {
-        $stmt = $this->db->prepare('SELECT tp.type_tache, tp.statut, tp.plan_mensuel_id, li.type_livrable FROM taches_pipeline tp JOIN livrable_items li ON li.id = tp.livrable_item_id WHERE tp.livrable_item_id = :id');
+        $stmt = $this->db->prepare('SELECT tp.type_tache, tp.statut, tp.plan_mensuel_id, li.type_livrable, p.mode_livraison FROM taches_pipeline tp JOIN livrable_items li ON li.id = tp.livrable_item_id JOIN projets p ON p.id=li.projet_id WHERE tp.livrable_item_id = :id');
         $stmt->execute(['id' => $deliverableId]);
         $tasks = $stmt->fetchAll(PDO::FETCH_ASSOC);
         if (empty($tasks)) {
@@ -798,14 +798,18 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         $taskStatuses = [];
         $planId = null;
         $type = null;
+        $deliveryMode = 'publication';
         foreach ($tasks as $task) {
             $taskStatuses[$task['type_tache']] = $task['statut'];
             $planId = $task['plan_mensuel_id'];
             $type = $task['type_livrable'];
+            $deliveryMode = (string) ($task['mode_livraison'] ?? 'publication');
         }
 
         $status = 'Planifie';
-        if (($taskStatuses['Publication'] ?? null) === 'Terminee') {
+        if ($deliveryMode === 'fichiers' && ($taskStatuses['Livraison'] ?? null) === 'Terminee') {
+            $status = 'Livre';
+        } elseif (($taskStatuses['Publication'] ?? null) === 'Terminee') {
             $status = 'Publie';
         } else {
             $requiredReadyStages = $type === 'Video'
@@ -842,9 +846,9 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
 
     private function syncPlanCounters($planId) {
         $stmt = $this->db->prepare("SELECT
-                SUM(CASE WHEN type_livrable = 'Video' AND statut IN ('Pret', 'Publie') THEN 1 ELSE 0 END) AS videos_livres,
-                SUM(CASE WHEN type_livrable = 'Visuel' AND statut IN ('Pret', 'Publie') THEN 1 ELSE 0 END) AS visuels_livres,
-                SUM(CASE WHEN statut IN ('Pret', 'Publie') THEN 1 ELSE 0 END) AS livrables_livres,
+                SUM(CASE WHEN type_livrable = 'Video' AND statut IN ('Pret', 'Publie','Livre') THEN 1 ELSE 0 END) AS videos_livres,
+                SUM(CASE WHEN type_livrable = 'Visuel' AND statut IN ('Pret', 'Publie','Livre') THEN 1 ELSE 0 END) AS visuels_livres,
+                SUM(CASE WHEN statut IN ('Pret', 'Publie','Livre') THEN 1 ELSE 0 END) AS livrables_livres,
                 SUM(CASE WHEN statut = 'Publie' THEN 1 ELSE 0 END) AS publies,
                 COUNT(*) AS livrables_prevus
             FROM livrable_items WHERE plan_mensuel_id = :id AND origine='forfait'");
@@ -1298,13 +1302,14 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
             'id' => $deliverableId,
         ]);
 
-        $taskStmt = $this->db->prepare("UPDATE taches_pipeline
-            SET deadline = :deadline
-            WHERE livrable_item_id = :deliverable_id
-              AND type_tache = 'Publication'");
+        $modeStmt = $this->db->prepare('SELECT p.mode_livraison FROM livrable_items li JOIN projets p ON p.id=li.projet_id WHERE li.id=:id');
+        $modeStmt->execute(['id' => $deliverableId]);
+        $finalTaskType = $modeStmt->fetchColumn() === 'fichiers' ? 'Livraison' : 'Publication';
+        $taskStmt = $this->db->prepare('UPDATE taches_pipeline SET deadline = :deadline WHERE livrable_item_id = :deliverable_id AND type_tache = :type_tache');
         $taskStmt->execute([
             'deadline' => $scheduledDate,
             'deliverable_id' => $deliverableId,
+            'type_tache' => $finalTaskType,
         ]);
     }
 
@@ -1657,7 +1662,7 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
             FROM livrable_items li
             JOIN projets p ON p.id = li.projet_id
             LEFT JOIN contenus ct ON ct.livrable_item_id = li.id
-            LEFT JOIN taches_pipeline tp ON tp.livrable_item_id = li.id AND tp.type_tache = 'Publication'
+            LEFT JOIN taches_pipeline tp ON tp.livrable_item_id = li.id AND tp.type_tache = CASE WHEN p.mode_livraison='fichiers' THEN 'Livraison' ELSE 'Publication' END
             WHERE li.plan_mensuel_id = :plan_id
               AND li.date_prevue IS NOT NULL
               AND li.date_prevue <> ''

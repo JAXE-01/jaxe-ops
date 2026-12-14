@@ -22,6 +22,9 @@ class CrudModel extends Model {
         $statusFilter = trim((string) ($filters['statut'] ?? ''));
 
         return array_values(array_filter($rows, function ($row) use ($clientId, $search, $options, $roleFilter, $secondaryRoleFilter, $statusFilter) {
+            if (($this->config['route'] ?? '') === 'projet' && $statusFilter !== '' && (string) ($row['statut'] ?? '') !== $statusFilter) {
+                return false;
+            }
             if ($clientId !== null) {
                 $client = $this->resolveClientForRow($row, $this->config['clientGroup']['path'] ?? []);
                 if ((string) ($client['id'] ?? '') !== $clientId) {

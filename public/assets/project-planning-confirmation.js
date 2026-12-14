@@ -1,7 +1,8 @@
 (function () {
     var form = document.querySelector('form[data-project-planning-initial]');
     var notice = document.querySelector('[data-project-planning-confirmation]');
-    if (!form || !notice) return;
+    var modeNotice = document.querySelector('[data-project-workflow-mode-confirmation]');
+    if (!form) return;
 
     var fields = ['date_debut', 'date_fin', 'type_projet', 'quota_videos_mensuel', 'quota_visuels_mensuel'];
     var initial = {};
@@ -12,7 +13,7 @@
             var field = form.querySelector('[name="' + name + '"]');
             return field && String(field.value || '') !== String(initial[name] || '');
         });
-        notice.hidden = !changed;
+        if (notice) notice.hidden = !changed;
     }
 
     fields.forEach(function (name) {
@@ -23,6 +24,9 @@
         }
     });
     form.addEventListener('change', function (event) {
+        if (modeNotice && event.target && event.target.name === 'mode_livraison') {
+            modeNotice.hidden = String(event.target.value || 'publication') === String(form.getAttribute('data-project-mode-initial') || 'publication');
+        }
         if (event.target && ['configuration_mode', 'abonnement_id'].indexOf(event.target.name) !== -1) {
             window.setTimeout(update, 0);
         }

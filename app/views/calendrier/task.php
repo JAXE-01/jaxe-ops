@@ -14,6 +14,7 @@ $resultEntries = $task['result_entries'] ?? [];
 $isBriefTask = in_array($taskType, ['Brief', 'Script'], true);
 $isValidationTask = in_array($taskType, ['Validation interne', 'Validation client'], true);
 $isProductionTask = in_array($taskType, ['Production', 'Tournage', 'Montage'], true);
+$isDeliveryTask = $taskType === 'Livraison';
 $isTournageTask = $taskType === 'Tournage';
 $isPublicationTask = $taskType === 'Publication';
 $isResultTask = $taskType === 'Collecte KPI';
@@ -1018,7 +1019,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
             </div>
         <?php endif; ?>
 
-        <form method="post" class="form-grid" enctype="multipart/form-data" data-autosave-form="true" data-autosave-endpoint="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) ($task['id'] ?? 0))) ?>" data-task-type="<?= htmlspecialchars($taskType) ?>" data-task-blocked="<?= $taskIsBlocked ? '1' : '0' ?>" <?= $isProductionTask && !$isTournageTask ? 'data-ajax-upload="true"' : '' ?>>
+        <form method="post" class="form-grid" enctype="multipart/form-data" data-autosave-form="true" data-autosave-endpoint="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) ($task['id'] ?? 0))) ?>" data-task-type="<?= htmlspecialchars($taskType) ?>" data-task-blocked="<?= $taskIsBlocked ? '1' : '0' ?>" <?= ($isProductionTask && !$isTournageTask) || $isDeliveryTask ? 'data-ajax-upload="true"' : '' ?>>
             <div class="autosave-status" data-autosave-status>Modifications locales</div>
             <?php if ($isValidationTask): ?>
                 <div class="info-banner">La note mesure l appreciation qualitative. La decision Valide/Non valide confirme la conformite finale. Ces deux champs sont independants.</div>
@@ -1149,7 +1150,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                 </label>
             <?php endif; ?>
 
-            <?php if ($isProductionTask): ?>
+            <?php if ($isProductionTask || $isDeliveryTask): ?>
                 <?php if ($isTournageTask): ?>
                     <label class="field">
                         <span>Disque de copie</span>
@@ -1163,14 +1164,14 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     </label>
                 <?php else: ?>
                     <label class="field">
-                        <span>Fichiers de contribution</span>
+                        <span><?= $isDeliveryTask ? 'Fichiers remis au client' : 'Fichiers de contribution' ?></span>
                         <input type="file" name="fichiers_livres[]" multiple data-accumulate-files="true" data-existing-count="<?= htmlspecialchars((string) count($taskFiles)) ?>" accept="<?= htmlspecialchars($taskFileAccept) ?>" class="<?= task_field_has_error($inlineErrors, 'fichiers_livres') ? 'has-error' : '' ?>">
                         <div data-upload-progress hidden role="status" aria-live="polite" style="margin-top:8px">
                             <div style="height:8px;background:#e5edf5;border-radius:999px;overflow:hidden"><span data-upload-progress-bar style="display:block;width:0;height:100%;background:#3977ad;transition:width .15s ease"></span></div>
                             <small data-upload-progress-label>Préparation de l’envoi…</small>
                         </div>
                         <small class="field-error" data-field-error-for="fichiers_livres"><?= htmlspecialchars(task_field_error($inlineErrors, 'fichiers_livres')) ?></small>
-                        <small class="field-help"><?php if (($task['type_livrable'] ?? '') === 'Video' && $taskType === 'Montage'): ?><?php if ($requireSecondMontageVideo): ?>Pour terminer le montage, charge les 2 exports finaux: version avec musique et version sans musique.<?php else: ?>Pour terminer le montage, charge au moins un export video final (la 2e version est optionnelle pour le moment).<?php endif; ?><?php elseif (($task['type_livrable'] ?? '') === 'Video'): ?>Charge les rush pour le tournage puis les exports video pour le montage.<?php elseif (strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0): ?>Ajoute le PDF et le PSD/PSB ici; charge chaque image dans le champ de sa page.<?php else: ?>Charge l export visuel et le fichier source.<?php endif; ?><?php if ($phpUploadLimitLabel !== ''): ?> Limite serveur actuelle: <?= htmlspecialchars($phpUploadLimitLabel) ?>.<?php endif; ?></small>
+                        <small class="field-help"><?php if ($isDeliveryTask): ?>Ajoute les fichiers finaux transmis au client ou un justificatif de livraison. Une pièce jointe est requise pour clôturer cette étape.<?php elseif (($task['type_livrable'] ?? '') === 'Video' && $taskType === 'Montage'): ?><?php if ($requireSecondMontageVideo): ?>Pour terminer le montage, charge les 2 exports finaux: version avec musique et version sans musique.<?php else: ?>Pour terminer le montage, charge au moins un export video final (la 2e version est optionnelle pour le moment).<?php endif; ?><?php elseif (($task['type_livrable'] ?? '') === 'Video'): ?>Charge les rush pour le tournage puis les exports video pour le montage.<?php elseif (strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0): ?>Ajoute le PDF et le PSD/PSB ici; charge chaque image dans le champ de sa page.<?php else: ?>Charge l export visuel et le fichier source.<?php endif; ?><?php if ($phpUploadLimitLabel !== ''): ?> Limite serveur actuelle: <?= htmlspecialchars($phpUploadLimitLabel) ?>.<?php endif; ?></small>
                     </label>
                 <?php endif; ?>
             <?php endif; ?>

@@ -1129,11 +1129,11 @@ class CalendrierController extends Controller {
             return;
         }
 
-        if (($task['type_tache'] ?? '') === 'Validation client') {
+        if (in_array((string) ($task['type_tache'] ?? ''), ['Validation client', 'Livraison'], true)) {
             return;
         }
 
-        $this->flash('error', 'Le role clientele peut modifier uniquement les taches de validation client.');
+        $this->flash('error', 'Le role clientele peut modifier uniquement les taches de validation client et de livraison.');
         $this->redirect($this->resolveCalendarReturn($task['projet_id'], $task['periode_mois'] ?? null));
     }
 
@@ -1170,7 +1170,7 @@ class CalendrierController extends Controller {
         if (in_array($taskType, ['Tournage', 'Montage'], true)) {
             return ['Admin', 'CC', 'Cadreur', 'Videaste'];
         }
-        if ($taskType === 'Validation client') {
+        if (in_array($taskType, ['Validation client', 'Livraison'], true)) {
             return ['Admin', 'CC', 'Clientele'];
         }
         if ($taskType === 'Validation interne') {
@@ -2244,6 +2244,10 @@ class CalendrierController extends Controller {
             return;
         }
 
+        if (($task['type_tache'] ?? '') === 'Livraison' && !$files) {
+            throw $this->taskValidationError('Ajoutez les fichiers transmis ou un justificatif avant de terminer la livraison.', ['fichiers_livres' => 'Une pièce jointe est requise pour confirmer la livraison.']);
+        }
+
         if (!in_array($task['type_tache'], ['Production', 'Montage'], true)) {
             return;
         }
@@ -2573,7 +2577,7 @@ class CalendrierController extends Controller {
     private function capabilityForTask(array $task): string {
         $type=(string)($task['type_tache']??'');
         if(in_array($type,['Brief','Script','Calendrier','Production','Tournage','Montage'],true))return 'content';
-        if(in_array($type,['Validation interne','Validation client'],true))return 'validation';
+        if(in_array($type,['Validation interne','Validation client','Livraison'],true))return 'validation';
         if($type==='Publication')return 'publishing';
         if($type==='Collecte KPI')return 'analytics';
         return 'projects';

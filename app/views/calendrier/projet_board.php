@@ -18,18 +18,19 @@ $currentReturn = route_url('/calendrier/projet/' . $project['id']) . '?' . http_
 ], static function ($value) { return $value !== null && $value !== ''; }));
 
 if (!function_exists('calendrier_stage_columns')) {
-    function calendrier_stage_columns($type) {
+    function calendrier_stage_columns($type, $deliveryOnly = false) {
+        $finalStages=$deliveryOnly?['Livraison']:['Publication','Collecte KPI'];
         if ($type === 'Video') {
-            return ['Script', 'Tournage', 'Montage', 'Validation interne', 'Validation client', 'Publication', 'Collecte KPI'];
+            return array_merge(['Script', 'Tournage', 'Montage', 'Validation interne', 'Validation client'], $finalStages);
         }
 
-        return ['Brief', 'Production', 'Validation interne', 'Validation client', 'Publication', 'Collecte KPI'];
+        return array_merge(['Brief', 'Production', 'Validation interne', 'Validation client'], $finalStages);
     }
 }
 
 if (!function_exists('calendrier_visible_stage_columns')) {
-    function calendrier_visible_stage_columns($type, array $deliverables, $showAllPipelineStages) {
-        $allColumns = calendrier_stage_columns($type);
+    function calendrier_visible_stage_columns($type, array $deliverables, $showAllPipelineStages, $deliveryOnly = false) {
+        $allColumns = calendrier_stage_columns($type, $deliveryOnly);
         if ($showAllPipelineStages) {
             return $allColumns;
         }
@@ -98,7 +99,7 @@ if (!function_exists('calendrier_reassignment_options_for_task')) {
         if (in_array($taskType, ['Tournage', 'Montage'], true)) {
             return (array) ($optionsByGroup['video'] ?? []);
         }
-        if ($taskType === 'Validation client') {
+        if (in_array($taskType, ['Validation client', 'Livraison'], true)) {
             return (array) ($optionsByGroup['validation_client'] ?? []);
         }
         if ($taskType === 'Validation interne') {
@@ -311,7 +312,7 @@ if (!function_exists('calendrier_can_manage_deliverable_date')) {
         </div>
         <div class="project-view-panel" data-project-view-panel="list" <?= $activeContentView !== 'list' ? 'hidden' : '' ?>>
         <?php foreach ($deliverableGroups as $deliverableType => $deliverables): ?>
-            <?php $visibleStageColumns = calendrier_visible_stage_columns($deliverableType, $deliverables, $showAllPipelineStages);
+            <?php $deliveryOnly=($project['mode_livraison']??'publication')==='fichiers'; $visibleStageColumns = calendrier_visible_stage_columns($deliverableType, $deliverables, $showAllPipelineStages, $deliveryOnly);
 if ($deliverableType === 'Video') {
  $visibleStageColumns = array_values(array_unique(array_map(static fn($stage) => in_array($stage,['Tournage','Montage'],true) ? 'Production vidéo' : $stage,$visibleStageColumns)));
 } ?>
@@ -505,7 +506,11 @@ if ($deliverableType === 'Video') {
 
         <?php
         $viewDeliverables = (array) ($plan['deliverables'] ?? []);
-        $kanbanStages = ['À démarrer' => [], 'Brief / script' => [], 'Production' => [], 'Validation' => [], 'Publication' => [], 'Corrections' => [], 'Terminé' => []];
+        $deliveryOnly = ($project['mode_livraison'] ?? 'publication') === 'fichiers';
+        $kanbanStages = ['À démarrer' => [], 'Brief / script' => [], 'Production' => [], 'Validation' => []];
+        $kanbanStages[$deliveryOnly ? 'Livraison' : 'Publication'] = [];
+        if (!$deliveryOnly) $kanbanStages['Corrections'] = [];
+        $kanbanStages['Terminé'] = [];
         foreach ($viewDeliverables as $viewDeliverable) {
             $nextTask = null;
             foreach ((array) ($viewDeliverable['tasks'] ?? []) as $viewTask) {
@@ -518,6 +523,7 @@ if ($deliverableType === 'Video') {
                 if (in_array($nextType, ['Brief', 'Script', 'Calendrier'], true)) $column = 'Brief / script';
                 elseif (in_array($nextType, ['Production', 'Tournage', 'Montage'], true)) $column = 'Production';
                 elseif (in_array($nextType, ['Validation interne', 'Validation client'], true)) $column = 'Validation';
+                elseif ($nextType === 'Livraison') $column = 'Livraison';
                 elseif (in_array($nextType, ['Publication', 'Collecte KPI'], true)) $column = 'Publication';
                 else $column = 'À démarrer';
             }

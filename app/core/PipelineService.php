@@ -104,8 +104,9 @@ class PipelineService {
             self::ensureDeliverableChain($pdo, $project, $planId, $calendarId, 'Video', (int) $project['quota_videos_mensuel'], $period);
             self::ensureDeliverableChain($pdo, $project, $planId, $calendarId, 'Visuel', (int) $project['quota_visuels_mensuel'], $period);
             if(isset($project['_cadence'])){
-                self::reconcileCadenceExtras($pdo,$planId,'Video',(int)$project['quota_videos_mensuel']);
-                self::reconcileCadenceExtras($pdo,$planId,'Visuel',(int)$project['quota_visuels_mensuel']);
+                $finalStage=($project['mode_livraison']??'publication')==='fichiers'?'Livraison':'Publication';
+                self::reconcileCadenceExtras($pdo,$planId,'Video',(int)$project['quota_videos_mensuel'],$finalStage);
+                self::reconcileCadenceExtras($pdo,$planId,'Visuel',(int)$project['quota_visuels_mensuel'],$finalStage);
             }
             if(!$hasCadenceHistory)self::syncContentReadinessForPlan($planId);
             if($hasCadenceHistory){
@@ -142,6 +143,7 @@ class PipelineService {
             'Script'=>[$oldCreative,$newCreative],'Brief'=>[$oldCreative,$newCreative],'Production'=>[$oldCreative,$newCreative],
             'Tournage'=>[$oldCamera,$newCamera],'Montage'=>[$oldEditor,$newEditor],
             'Validation client'=>[$oldValidationClient,$newValidationClient],
+            'Livraison'=>[$previousProject['charge_clientele_id']??($previousProject['charge_compte_id']??null),$project['charge_clientele_id']??($project['charge_compte_id']??null)],
             'Onboarding'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
         ];
         $query=$pdo->prepare('SELECT id,type_tache,auteur_id FROM taches_pipeline WHERE projet_id=?');
@@ -153,6 +155,59 @@ class PipelineService {
             [$oldOwner,$newOwner]=$owners[$type];
             if((int)($task['auteur_id']??0)===(int)($oldOwner??0))$update->execute([$newOwner?:null,(int)$task['id']]);
         }
+    }
+
+    /** Switch only the final task for each deliverable; keep its planned date untouched. */
+    public static function syncProjectDeliveryMode(int $projectId): void {
+        $pdo=Database::getConnection();
+        $project=self::getProject($pdo,$projectId);
+        if(!$project)return;
+        $filesOnly=($project['mode_livraison']??'publication')==='fichiers';
+        $items=$pdo->prepare("SELECT * FROM livrable_items WHERE projet_id=? AND COALESCE(statut,'') NOT IN ('Annule','Exclu') ORDER BY id");
+        $items->execute([$projectId]);
+        foreach($items->fetchAll(PDO::FETCH_ASSOC) as $item){
+            $tasksQuery=$pdo->prepare('SELECT id,type_tache,statut,auteur_id FROM taches_pipeline WHERE livrable_item_id=?');
+            $tasksQuery->execute([(int)$item['id']]);
+            $tasks=[];foreach($tasksQuery->fetchAll(PDO::FETCH_ASSOC) as $task)$tasks[(string)$task['type_tache']]=$task;
+            $publication=$tasks['Publication']??null;$kpi=$tasks['Collecte KPI']??null;$delivery=$tasks['Livraison']??null;
+            $published=(string)($item['statut']??'')==='Publie'||(($publication['statut']??'')==='Terminee');
+            if($filesOnly){
+                if($published)continue;
+                if(in_array('En cours',[$publication['statut']??null,$kpi['statut']??null],true))throw new RuntimeException('Terminez ou annulez la publication ou la collecte en cours avant de passer ce projet en livraison de fichiers.');
+                foreach([$publication,$kpi] as $oldTask){if($oldTask&&$oldTask['statut']!=='Terminee')$pdo->prepare("UPDATE taches_pipeline SET statut='Annulee' WHERE id=?")->execute([(int)$oldTask['id']]);}
+                $parent=self::deliveryParentTask($tasks);
+                $owner=$project['charge_clientele_id']?:$project['charge_compte_id'];
+                self::upsertModeTask($pdo,$delivery,(int)$project['id'],(int)$item['plan_mensuel_id'],(int)$item['id'],$parent,'Livraison '.strtolower((string)$item['type_livrable']).' #'.(int)$item['numero_ordre'],'Livraison',$owner,(string)$item['date_prevue'],(string)$item['type_livrable']==='Video'?8:7,'Remettre les fichiers finaux au client et confirmer la livraison.');
+            }else{
+                if(($delivery['statut']??'')==='En cours')throw new RuntimeException('Terminez ou annulez la livraison en cours avant de réactiver le suivi des publications.');
+                if($delivery&&$delivery['statut']!=='Terminee')$pdo->prepare("UPDATE taches_pipeline SET statut='Annulee' WHERE id=?")->execute([(int)$delivery['id']]);
+                $parent=self::deliveryParentTask($tasks);
+                $date=(string)$item['date_prevue'];
+                $publicationId=self::upsertModeTask($pdo,$publication,(int)$project['id'],(int)$item['plan_mensuel_id'],(int)$item['id'],$parent,'Publication '.strtolower((string)$item['type_livrable']).' #'.(int)$item['numero_ordre'],'Publication',$project['cm_id'],$date,(string)$item['type_livrable']==='Video'?8:7,'Publier le contenu selon le calendrier valide.');
+                self::upsertModeTask($pdo,$kpi,(int)$project['id'],(int)$item['plan_mensuel_id'],(int)$item['id'],$publicationId,'Collecte KPI '.strtolower((string)$item['type_livrable']).' #'.(int)$item['numero_ordre'],'Collecte KPI',$project['cm_id'],(new DateTimeImmutable($date))->modify('+14 days')->format('Y-m-d'),(string)$item['type_livrable']==='Video'?9:8,'Collecter les performances 14 jours apres la publication.');
+            }
+            (new CalendrierModel())->syncDeliverableStatus((int)$item['id']);
+        }
+    }
+
+    private static function deliveryParentTask(array $tasks): ?int {
+        foreach(['Validation client','Validation interne','Montage','Production'] as $type){
+            if(!empty($tasks[$type]['id'])&&($tasks[$type]['statut']??'')!=='Annulee')return (int)$tasks[$type]['id'];
+        }
+        return null;
+    }
+
+    private static function upsertModeTask(PDO $pdo,?array $existing,int $projectId,int $planId,int $itemId,?int $parentId,string $title,string $type,$owner,string $deadline,int $order,string $notes): int {
+        $desiredStatus='Bloquee';
+        if($parentId){$parent=$pdo->prepare('SELECT statut FROM taches_pipeline WHERE id=?');$parent->execute([$parentId]);if($parent->fetchColumn()==='Terminee')$desiredStatus='A faire';}
+        $status=$existing&&in_array((string)$existing['statut'],['Terminee','En cours'],true)?$existing['statut']:$desiredStatus;
+        $assigned=$existing&&!empty($existing['auteur_id'])?$existing['auteur_id']:$owner;
+        if($existing){
+            $pdo->prepare('UPDATE taches_pipeline SET parent_task_id=?,titre=?,auteur_id=?,statut=?,deadline=?,ordre_pipeline=?,notes=? WHERE id=?')->execute([$parentId,$title,$assigned,$status,$deadline,$order,$notes,(int)$existing['id']]);
+            return (int)$existing['id'];
+        }
+        $pdo->prepare('INSERT INTO taches_pipeline (projet_id,plan_mensuel_id,livrable_item_id,parent_task_id,titre,type_tache,auteur_id,statut,deadline,ordre_pipeline,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([$projectId,$planId,$itemId,$parentId,$title,$type,$owner,$status,$deadline,$order,$notes]);
+        return (int)$pdo->lastInsertId();
     }
 
     public static function createDirectDeliverable(int $projectId, int $planId, string $type, string $title, string $date, string $channel, array $files, string $caption = ''): int {
@@ -203,7 +258,7 @@ class PipelineService {
             $completedStages = $type === 'Video' ? ['Script', 'Tournage', 'Montage'] : ['Brief', 'Production'];
             $finish = $pdo->prepare("UPDATE taches_pipeline SET statut='Terminee',notes=CONCAT(COALESCE(notes,''),' Contenu importé comme déjà produit; aucun brief préalable.') WHERE livrable_item_id=:item AND type_tache=:stage");
             foreach ($completedStages as $stage) $finish->execute(['item' => $itemId, 'stage' => $stage]);
-            $dateStages = ['Script' => -6, 'Brief' => -6, 'Tournage' => -4, 'Production' => -3, 'Montage' => -2, 'Validation interne' => -2, 'Validation client' => -1, 'Publication' => 0, 'Collecte KPI' => 14];
+            $dateStages = ['Script' => -6, 'Brief' => -6, 'Tournage' => -4, 'Production' => -3, 'Montage' => -2, 'Validation interne' => -2, 'Validation client' => -1, 'Publication' => 0, 'Livraison' => 0, 'Collecte KPI' => 14];
             $deadline = $pdo->prepare('UPDATE taches_pipeline SET deadline=:deadline WHERE livrable_item_id=:item AND type_tache=:stage');
             $publicationDate = new DateTimeImmutable($date);
             foreach ($dateStages as $stage => $offset) $deadline->execute(['deadline' => $publicationDate->modify(($offset >= 0 ? '+' : '') . $offset . ' days')->format('Y-m-d'), 'item' => $itemId, 'stage' => $stage]);
@@ -620,7 +675,23 @@ class PipelineService {
                 'ordre_pipeline' => $type === 'Video' ? 7 : 6,
                 'notes' => 'Envoyer au client, recueillir les retours et valider la version finale.'
             ]);
-            } $publicationId = self::ensureTask($pdo, [
+            }
+            if (($project['mode_livraison'] ?? 'publication') === 'fichiers') {
+                self::ensureTask($pdo, [
+                    'projet_id' => $project['id'],
+                    'plan_mensuel_id' => $planId,
+                    'livrable_item_id' => $itemId,
+                    'parent_task_id' => $validationClientId,
+                    'titre' => 'Livraison ' . strtolower($type) . ' #' . $index,
+                    'type_tache' => 'Livraison',
+                    'auteur_id' => $project['charge_clientele_id'] ?: $project['charge_compte_id'],
+                    'statut' => 'Bloquee',
+                    'deadline' => $cadenceDate ?: self::formatDate(clone $period, ($type === 'Video' ? 7 : 6) + (($index - 1) * 7)),
+                    'ordre_pipeline' => $type === 'Video' ? 8 : 7,
+                    'notes' => 'Remettre les fichiers finaux au client et confirmer la livraison.'
+                ]);
+            } else {
+            $publicationId = self::ensureTask($pdo, [
                 'projet_id' => $project['id'],
                 'plan_mensuel_id' => $planId,
                 'livrable_item_id' => $itemId,
@@ -646,6 +717,7 @@ class PipelineService {
                 'ordre_pipeline' => $type === 'Video' ? 9 : 8,
                 'notes' => 'Collecter les performances 14 jours apres la publication.'
             ]);
+            }
         }
     }
 
@@ -702,9 +774,9 @@ class PipelineService {
         return $createdId;
     }
 
-    private static function reconcileCadenceExtras(PDO $pdo,int $planId,string $type,int $quantity): void {
-        $q=$pdo->prepare("SELECT li.id FROM livrable_items li WHERE li.plan_mensuel_id=? AND li.type_livrable=? AND li.numero_ordre>? AND li.origine='forfait' AND COALESCE(li.statut,'') NOT IN ('Publie','Exclu') AND NOT EXISTS(SELECT 1 FROM taches_pipeline tp WHERE tp.livrable_item_id=li.id AND tp.type_tache='Publication' AND tp.statut='Terminee')");
-        $q->execute([$planId,$type,$quantity]);$ids=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
+    private static function reconcileCadenceExtras(PDO $pdo,int $planId,string $type,int $quantity,string $finalStage='Publication'): void {
+        $q=$pdo->prepare("SELECT li.id FROM livrable_items li WHERE li.plan_mensuel_id=? AND li.type_livrable=? AND li.numero_ordre>? AND li.origine='forfait' AND COALESCE(li.statut,'') NOT IN ('Publie','Livre','Exclu') AND NOT EXISTS(SELECT 1 FROM taches_pipeline tp WHERE tp.livrable_item_id=li.id AND tp.type_tache=? AND tp.statut='Terminee')");
+        $q->execute([$planId,$type,$quantity,$finalStage]);$ids=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
         foreach($ids as$id){$pdo->prepare("UPDATE livrable_items SET statut='Annule' WHERE id=?")->execute([$id]);$pdo->prepare("UPDATE taches_pipeline SET statut='Annulee' WHERE livrable_item_id=? AND statut<>'Terminee'")->execute([$id]);}
     }
 

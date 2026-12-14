@@ -19,15 +19,19 @@ abstract class CrudController extends Controller {
         $allRows = $this->model->getAll();
         $options = $this->loadOptions();
         $defaultUserStatus = '';
+        $defaultProjectStatus = '';
         if (($this->module['route'] ?? '') === 'user' && !array_key_exists('statut', $_GET)) {
             $defaultUserStatus = 'Actif';
+        }
+        if (($this->module['route'] ?? '') === 'projet' && !array_key_exists('statut', $_GET)) {
+            $defaultProjectStatus = 'Actif';
         }
         $filters = [
             'client_id' => trim((string) ($_GET['client_id'] ?? '')),
             'q' => trim((string) ($_GET['q'] ?? '')),
             'role' => trim((string) ($_GET['role'] ?? '')),
             'secondary_role' => trim((string) ($_GET['secondary_role'] ?? '')),
-            'statut' => trim((string) ($_GET['statut'] ?? $defaultUserStatus)),
+            'statut' => trim((string) ($_GET['statut'] ?? ($defaultProjectStatus !== '' ? $defaultProjectStatus : $defaultUserStatus))),
         ];
         $requiresClientSelection = !empty($this->module['requireClientSelection']);
         $clientOptions = $this->model->getClientFilterOptions($allRows);

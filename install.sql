@@ -397,6 +397,7 @@ CREATE TABLE IF NOT EXISTS projets (
     campagne_id INT NULL,
     nom VARCHAR(150) NOT NULL,
     type_projet VARCHAR(120) NOT NULL,
+    mode_livraison ENUM('publication','fichiers') NOT NULL DEFAULT 'publication',
     canal_principal VARCHAR(120) NULL,
     date_debut DATE NOT NULL,
     date_fin DATE NOT NULL,
@@ -435,6 +436,7 @@ ALTER TABLE projets ADD COLUMN IF NOT EXISTS designer_id INT NULL AFTER videaste
 ALTER TABLE users ADD COLUMN IF NOT EXISTS secondary_roles TEXT NULL AFTER role;
 ALTER TABLE abonnements MODIFY type_projet VARCHAR(120) NOT NULL;
 ALTER TABLE projets MODIFY type_projet VARCHAR(120) NOT NULL;
+ALTER TABLE projets ADD COLUMN IF NOT EXISTS mode_livraison ENUM('publication','fichiers') NOT NULL DEFAULT 'publication' AFTER type_projet;
 ALTER TABLE users MODIFY role ENUM('Admin','CC','Clientele','CM','Createur','Cadreur','Designer','Videaste') DEFAULT 'Admin';
 ALTER TABLE contenus MODIFY campagne_id INT NULL;
 ALTER TABLE contenus MODIFY persona_id INT NULL;
@@ -488,7 +490,7 @@ CREATE TABLE IF NOT EXISTS livrable_items (
     numero_ordre INT NOT NULL,
     origine ENUM('forfait','direct') NOT NULL DEFAULT 'forfait',
     titre VARCHAR(190) NOT NULL,
-    statut ENUM('Planifie','En production','Pret','Publie','Annule','Exclu') DEFAULT 'Planifie',
+    statut ENUM('Planifie','En production','Pret','Publie','Livre','Annule','Exclu') DEFAULT 'Planifie',
     date_prevue DATE NULL,
     canal VARCHAR(100) NULL,
     pieces_jointes JSON NULL,
@@ -498,6 +500,7 @@ CREATE TABLE IF NOT EXISTS livrable_items (
 );
 
 -- Table taches_pipeline
+ALTER TABLE livrable_items MODIFY statut ENUM('Planifie','En production','Pret','Publie','Livre','Annule','Exclu') DEFAULT 'Planifie';
 CREATE TABLE IF NOT EXISTS taches_pipeline (
     id INT AUTO_INCREMENT PRIMARY KEY,
     projet_id INT NOT NULL,
@@ -505,7 +508,7 @@ CREATE TABLE IF NOT EXISTS taches_pipeline (
     livrable_item_id INT NULL,
     parent_task_id INT NULL,
     titre VARCHAR(190) NOT NULL,
-    type_tache ENUM('Onboarding','Strategie','Calendrier','Brief','Script','Production','Tournage','Montage','Validation interne','Validation client','Publication','Interactions','Collecte KPI','Reporting','Optimisation') NOT NULL,
+    type_tache ENUM('Onboarding','Strategie','Calendrier','Brief','Script','Production','Tournage','Montage','Validation interne','Validation client','Publication','Livraison','Interactions','Collecte KPI','Reporting','Optimisation') NOT NULL,
     auteur_id INT NULL,
     statut ENUM('Bloquee','A faire','En cours','Terminee','Annulee') DEFAULT 'Bloquee',
     deadline DATE NULL,
@@ -554,7 +557,7 @@ ALTER TABLE taches_pipeline ADD COLUMN IF NOT EXISTS validation_decision ENUM('E
 ALTER TABLE taches_pipeline ADD COLUMN IF NOT EXISTS note_sur_10 TINYINT NULL AFTER validation_decision;
 ALTER TABLE taches_pipeline ADD COLUMN IF NOT EXISTS validation_commentaire TEXT NULL AFTER note_sur_10;
 ALTER TABLE taches_pipeline ADD COLUMN IF NOT EXISTS publication_reseaux JSON NULL AFTER validation_commentaire;
-ALTER TABLE taches_pipeline MODIFY type_tache ENUM('Onboarding','Strategie','Calendrier','Brief','Script','Production','Tournage','Montage','Validation interne','Validation client','Publication','Interactions','Collecte KPI','Reporting','Optimisation') NOT NULL;
+ALTER TABLE taches_pipeline MODIFY type_tache ENUM('Onboarding','Strategie','Calendrier','Brief','Script','Production','Tournage','Montage','Validation interne','Validation client','Publication','Livraison','Interactions','Collecte KPI','Reporting','Optimisation') NOT NULL;
 
 -- Table reporting_metrics
 CREATE TABLE IF NOT EXISTS reporting_metrics (

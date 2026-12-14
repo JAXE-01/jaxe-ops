@@ -16,6 +16,7 @@ class ProjetController extends CrudController {
         $this->module['formFields']['type_projet']['options'] = $this->buildTypeOptions($this->settingsModel->getProjectTypeOptions());
         $defaultMode = !empty($options['abonnement_id']) ? 'abonnement' : 'custom';
         $defaultAssignments = $this->model->getDefaultProjectValues();
+        $defaultAssignments['mode_livraison'] = 'publication';
 
         if ($this->isPost()) {
             try {
@@ -55,13 +56,19 @@ class ProjetController extends CrudController {
         $projectPlanningInitialValues = array_intersect_key($record, array_flip(['date_debut', 'date_fin', 'type_projet', 'quota_videos_mensuel', 'quota_visuels_mensuel']));
         $projectPlanningChangeDetected = false;
         $projectCadenceChangeDetected = false;
+        $projectDeliveryModeInitialValue = (string) ($record['mode_livraison'] ?? 'publication');
+        $projectDeliveryModeChangeDetected = false;
 
         if ($this->isPost()) {
             try {
                 $projectPlanningChangeDetected = $this->model->hasPlanningChanges($id, $_POST);
                 $projectCadenceChangeDetected = $this->hasCadenceChanges($record, $_POST);
+                $projectDeliveryModeChangeDetected = (string) ($_POST['mode_livraison'] ?? 'publication') !== $projectDeliveryModeInitialValue;
                 if ($projectHasWorkflowHistory && $projectPlanningChangeDetected && empty($_POST['confirm_project_reconfiguration'])) {
                     throw new RuntimeException('Confirmez la mise à jour du calendrier : vous avez modifié les dates, le type ou les quotas du projet.');
+                }
+                if ($projectHasWorkflowHistory && $projectDeliveryModeChangeDetected && empty($_POST['confirm_delivery_mode_change'])) {
+                    throw new RuntimeException('Confirmez le changement du workflow final du projet.');
                 }
                 if(isset($_POST['social_pages_present'])) $this->requirePermission('publishing.manage');
                 $this->model->update($id, $_POST);
@@ -89,7 +96,9 @@ class ProjetController extends CrudController {
             'projectHasWorkflowHistory' => $projectHasWorkflowHistory,
             'projectPlanningChangeDetected' => $projectPlanningChangeDetected,
             'projectCadenceChangeDetected' => $projectCadenceChangeDetected,
-            'projectPlanningInitialValues' => $projectPlanningInitialValues
+            'projectPlanningInitialValues' => $projectPlanningInitialValues,
+            'projectDeliveryModeInitialValue' => $projectDeliveryModeInitialValue,
+            'projectDeliveryModeChangeDetected' => $projectDeliveryModeChangeDetected
         ]);
     }
 

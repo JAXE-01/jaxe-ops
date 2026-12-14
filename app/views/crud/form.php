@@ -37,7 +37,7 @@ function field_multiselect_values($value) {
     <?php if (!empty($formHint)): ?>
         <div class="info-banner"><?= htmlspecialchars($formHint) ?></div>
     <?php endif; ?>
-    <form method="post" class="form-grid two-columns crud-entity-form" <?= form_has_files($module['formFields']) ? 'enctype="multipart/form-data"' : '' ?> <?= ($module['route'] ?? '') === 'projet' && !empty($record['id']) ? 'data-project-planning-initial="' . htmlspecialchars(json_encode($projectPlanningInitialValues ?? $record, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
+    <form method="post" class="form-grid two-columns crud-entity-form" <?= form_has_files($module['formFields']) ? 'enctype="multipart/form-data"' : '' ?> <?= ($module['route'] ?? '') === 'projet' && !empty($record['id']) ? 'data-project-planning-initial="' . htmlspecialchars(json_encode($projectPlanningInitialValues ?? $record, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '" data-project-mode-initial="' . htmlspecialchars((string) ($projectDeliveryModeInitialValue ?? ($record['mode_livraison'] ?? 'publication')), ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
         <?php if (!empty($returnTo)): ?>
             <input type="hidden" name="return_to" value="<?= htmlspecialchars($returnTo) ?>">
         <?php endif; ?>
@@ -45,6 +45,12 @@ function field_multiselect_values($value) {
             <div class="info-banner field-wide project-reconfiguration-confirm" data-project-planning-confirmation role="note" <?= empty($projectPlanningChangeDetected) ? 'hidden' : '' ?>>
                 <strong>Modification de la planification.</strong> Les dates, le type ou les quotas ont changé. Confirmez pour synchroniser les échéances et contenus futurs.
                 <label class="field"><input type="checkbox" name="confirm_project_reconfiguration" value="1" <?= !empty($record['confirm_project_reconfiguration']) ? 'checked' : '' ?>> Je confirme la mise à jour du calendrier.</label>
+            </div>
+        <?php endif; ?>
+        <?php if (($module['route'] ?? '') === 'projet' && !empty($record['id']) && !empty($projectHasWorkflowHistory)): ?>
+            <div class="info-banner field-wide" data-project-workflow-mode-confirmation role="note" <?= empty($projectDeliveryModeChangeDetected) ? 'hidden' : '' ?>>
+                <strong>Le workflow final du projet va changer.</strong> Les publications déjà terminées sont conservées. Les étapes finales non commencées seront remplacées par « Livraison » ou restaurées selon le mode choisi; aucune date de contenu ne sera déplacée.
+                <label class="field"><input type="checkbox" name="confirm_delivery_mode_change" value="1" <?= !empty($record['confirm_delivery_mode_change']) ? 'checked' : '' ?>> Je confirme le changement du workflow final.</label>
             </div>
         <?php endif; ?>
         <?php if(($module['table']??'')==='projets')require __DIR__.'/editorial-cadence.php'; ?><?php if(($module['table']??'')==='projets')require __DIR__.'/validation-policy.php'; ?>

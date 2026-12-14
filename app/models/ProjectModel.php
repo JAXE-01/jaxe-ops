@@ -40,10 +40,12 @@ class ProjectModel extends CrudModel {
             $normalized=$this->normalizeProjectPayload($data);
             $rolesChanged=false;
             foreach($this->settingsModel->getProjectRoleFieldMap() as $field=>$roles){if((string)($previous[$field]??'')!==(string)($normalized[$field]??'')){$rolesChanged=true;break;}}
+            $deliveryModeChanged=(string)($previous['mode_livraison']??'publication')!==(string)($normalized['mode_livraison']??'publication');
             $result=parent::update($id,$normalized); EditorialCadence::save($this->db,(int)$id,$data); ValidationPolicy::saveProject((int)$id,$data);
             if(isset($data['social_pages_present'])) ProjectSocialPages::save((int)$id,(int)$data['client_id'],(array)($data['social_page_ids']??[]));
             elseif(isset($data['client_id'])&&(int)$data['client_id']!==(int)$previous['client_id']) ProjectSocialPages::save((int)$id,(int)$data['client_id'],[]);
             if($rolesChanged)PipelineService::syncProjectAssignees((int)$id,$previous);
+            if($deliveryModeChanged)PipelineService::syncProjectDeliveryMode((int)$id);
             $this->db->commit();return $result;
         } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
     }
@@ -82,6 +84,9 @@ class ProjectModel extends CrudModel {
     private function normalizeProjectPayload(array $data) {
         $payload = $data;
         $payload = array_merge($this->getApplicableProjectDefaults(), $payload);
+        $payload['mode_livraison'] = in_array((string) ($payload['mode_livraison'] ?? ''), ['publication', 'fichiers'], true)
+            ? (string) $payload['mode_livraison']
+            : 'publication';
         $mode = trim((string) ($data['configuration_mode'] ?? (!empty($data['abonnement_id']) ? 'abonnement' : 'custom')));
         unset($payload['configuration_mode']);
 

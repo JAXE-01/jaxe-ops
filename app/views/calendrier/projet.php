@@ -15,12 +15,13 @@ $currentReturn = route_url('/calendrier/projet/' . $project['id']) . '?' . http_
     'view' => in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : null,
 ], static function ($value) { return $value !== null && $value !== ''; }));
 
-function calendrier_stage_columns($type) {
+function calendrier_stage_columns($type, $deliveryOnly = false) {
+    $finalStages = $deliveryOnly ? ['Livraison'] : ['Publication', 'Collecte KPI'];
     if ($type === 'Video') {
-        return ['Script', 'Tournage', 'Montage', 'Validation interne', 'Validation client', 'Publication', 'Collecte KPI'];
+        return array_merge(['Script', 'Tournage', 'Montage', 'Validation interne', 'Validation client'], $finalStages);
     }
 
-    return ['Brief', 'Production', 'Validation interne', 'Validation client', 'Publication', 'Collecte KPI'];
+    return array_merge(['Brief', 'Production', 'Validation interne', 'Validation client'], $finalStages);
 }
 
 function calendrier_visible_stage_columns($type, array $deliverables, $showAllPipelineStages) {

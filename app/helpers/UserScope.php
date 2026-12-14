@@ -1,7 +1,7 @@
 <?php
 class UserScope {
     private const TASK_TYPES_BY_ROLE = [
-        'Clientele' => ['Validation client'],
+        'Clientele' => ['Validation client', 'Livraison'],
         'CM' => ['Interactions', 'Publication', 'Collecte KPI'],
         'Createur' => ['Brief', 'Script', 'Production'],
         'Designer' => ['Brief', 'Production'],

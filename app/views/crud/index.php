@@ -112,6 +112,17 @@ function crud_display_value(array $row, string $field, array $formFields, array 
             </label>
         <?php endif; ?>
 
+        <?php if ($isProjectModule): ?>
+            <label class="field toolbar-field">
+                <span>Statut du projet</span>
+                <select name="statut">
+                    <option value="">Tous</option>
+                    <option value="Actif" <?= (($filters['statut'] ?? '') === 'Actif') ? 'selected' : '' ?>>Actif</option>
+                    <option value="Suspendu" <?= (($filters['statut'] ?? '') === 'Suspendu') ? 'selected' : '' ?>>Suspendu</option>
+                </select>
+            </label>
+        <?php endif; ?>
+
         <div class="toolbar-actions">
             <button class="button" type="submit">Filtrer</button>
             <a class="button secondary" href="<?= htmlspecialchars(route_url('/' . $module['route'])) ?>">Reinitialiser</a>
