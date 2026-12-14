@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Recette des lots UX 20 et 21 sur `codex/strax-v3.0-refonte-ux` : capacités sociales simulées, parcours utilisateurs et séparation des réglages.
+Correction de la présentation Kanban sur `codex/strax-v3.0-refonte-ux` : taille de l’aperçu, hiérarchie typographique et invalidation du cache CSS.
 
 ## Objectif
 
-Confirmer les capacités de publication réellement codées sans post réel; recetter les changements d’adhésion et rôles sans toucher au compte global/Dolibarr; clarifier les audiences des paramètres et identifier les limites multi-tenant.
+Garder les aperçus dans leurs cartes, rendre le titre visuellement prioritaire sur la date/l’étape et s’assurer que le navigateur récupère la feuille CSS modifiée.
 
 ## Travail réalisé
 
@@ -26,6 +26,7 @@ Confirmer les capacités de publication réellement codées sans post réel; rec
 - Lot 21 : l’audit statique confirme les chemins suspension/réactivation/retrait d’adhésion protégés par permission et tenant; le propriétaire et le compte courant sont protégés, et le compte global/mappings Dolibarr ne sont pas supprimés. Les essais MySQL par profil sont bloqués.
 - Lot 21 : Paramètres sépare visuellement les réglages métier partagés, préférences personnelles/interface et espace SaaS. `app_settings` et `role_permissions` sont globaux dans le schéma; une isolation par tenant nécessite décision/migration.
 - Lot 21 : correction d’une faille d’action groupée : les rôles/statuts globaux de comptes multi-tenant sont désormais protégés; actions sensibles du propriétaire refusées. Ajout de `scripts/managed-user-scope-regression-check.php`, 9 assertions isolées passantes avec mappings Dolibarr inchangés.
+- Kanban : aperçu limité à 82 px, titre à 14 px et date/étape à 11 px; la page projet ajoute `filemtime` à l’URL CSS pour éviter de garder l’ancienne mise en page en cache.
 
 - Lot 4 : recherche projet par nom de projet ou de client, en complément des filtres existants; navigation Vue d’ensemble / Stratégie / Contenus / Calendrier / Résultats depuis la fiche projet, avec liens filtrés par permission.
 - Les valeurs d’une idée stratégique synchronisée sont copiées au contenu et au snapshot `content_compositions`; la banque bloque la modification d’idées synchronisées. La fiche projet garde les paramètres client, projet et mois lors du lien vers la matrice.
@@ -62,7 +63,7 @@ Confirmer les capacités de publication réellement codées sans post réel; rec
 
 ## État actuel
 
-Les lots 18–19 et la séparation historique/kanban sont poussés sur `codex/strax-v3.0-refonte-ux` (`1ff8c13`, `00f3c19`). Les corrections UX 20–21 de cette passe sont locales et non commités. Les scripts OAuth/adaptateurs passent sans credentials ni publication réelle. Le test OAuth stockage requiert `STRAX_SQL_TEST_DSN`; le test de cycle Instagram s’arrête au démarrage MySQL, indisponible localement. Le lancement de `mysqld.exe` échoue car le compte n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; 3306 reste fermé. Aucun changement d’ACL ni application de migration n’a été effectué.
+Les lots 18–19, la séparation historique/Kanban et les corrections des lots 20–21 sont poussés sur `codex/strax-v3.0-refonte-ux` (`1ff8c13`, `00f3c19`, `9521efb`). Le présent ajustement Kanban est local, pas encore commit/push. La recette visuelle locale dépend de MySQL, actuellement indisponible; le changement invalide toutefois le cache navigateur via `filemtime`.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
@@ -100,4 +101,5 @@ Rétablir une base MySQL de recette pour les tests de publication simulés et le
 - Lots 18–19 : `php -l` des contrôleurs client/actifs/matrice, helper historique et vues touchées : **PASS**; `git diff --check` : **PASS**. Migration et recette MySQL/navigateur non exécutées, base locale indisponible.
 - File/kanban fiabilité : lint PHP sur modèle, contrôleur et vues modifiés : **PASS**; `git diff --check` : **PASS**. Recette MySQL et navigateur non exécutée; centre Fiabilité dédié non encore développé.
 - Lots 20–21 : `test-network-oauth.php` **PASS (75 assertions simulées)**; `network-adapters-regression-check.php` **PASS**; `managed-user-scope-regression-check.php` **PASS (9 assertions sur SQLite mémoire)**; lint PHP des vues, modèle, contrôleur et scripts **PASS**; `git diff --check` **PASS**. Test OAuth stockage **NON EXÉCUTÉ** (DSN MySQL isolée absente); test de publication Instagram **BLOQUÉ** au bootstrap (3306 indisponible). Aucun post réel envoyé.
+- Ajustement Kanban : lint de la vue projet et `git diff --check` à effectuer avant livraison; contrôle navigateur non fait car MySQL local reste indisponible.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

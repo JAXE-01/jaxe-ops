@@ -74,7 +74,7 @@ function calendrier_task_status_label(array $task) {
     return $status;
 }
 ?>
-<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/project-calendar-compact.css')) ?>">
+<link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/project-calendar-compact.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/project-calendar-compact.css'))) ?>">
 <section class="panel project-calendar-toolbar" id="project-overview">
     <div class="panel-head">
         <div>
