@@ -52,18 +52,25 @@ class ProjetController extends CrudController {
         $options = $this->filterProjectRoleOptions($this->loadOptions());
         $this->module['formFields']['type_projet']['options'] = $this->buildTypeOptions($this->settingsModel->getProjectTypeOptions());
         $projectHasWorkflowHistory = $this->projectHasWorkflowHistory((int) $id);
+        $projectPlanningInitialValues = array_intersect_key($record, array_flip(['date_debut', 'date_fin', 'type_projet', 'quota_videos_mensuel', 'quota_visuels_mensuel']));
+        $projectPlanningChangeDetected = false;
+        $projectCadenceChangeDetected = false;
 
         if ($this->isPost()) {
             try {
-                $hasStructuralChanges = $this->hasStructuralProjectChanges($record, $_POST)
-                    || isset($_POST['social_pages_present']);
-                if ($projectHasWorkflowHistory && $hasStructuralChanges && empty($_POST['confirm_project_reconfiguration'])) {
-                    throw new RuntimeException('Confirmez la reconfiguration du projet : les changements de client, période, forfait, quotas, réseaux ou responsables peuvent modifier le pipeline existant.');
+                $projectPlanningChangeDetected = $this->model->hasPlanningChanges($id, $_POST);
+                $projectCadenceChangeDetected = $this->hasCadenceChanges($record, $_POST);
+                if ($projectHasWorkflowHistory && $projectPlanningChangeDetected && empty($_POST['confirm_project_reconfiguration'])) {
+                    throw new RuntimeException('Confirmez la mise à jour du calendrier : vous avez modifié les dates, le type ou les quotas du projet.');
                 }
                 if(isset($_POST['social_pages_present'])) $this->requirePermission('publishing.manage');
                 $this->model->update($id, $_POST);
-                PipelineService::syncProject($id);
-                $this->flash('success', 'Projet mis a jour et pipeline synchronise.');
+                if ($projectPlanningChangeDetected || $projectCadenceChangeDetected) {
+                    PipelineService::syncProject($id);
+                }
+                $this->flash('success', ($projectPlanningChangeDetected || $projectCadenceChangeDetected)
+                    ? 'Projet mis à jour et calendrier synchronisé.'
+                    : 'Projet mis à jour. Le calendrier n’a pas été modifié.');
                 $this->redirectToTarget($returnTo, '/' . $this->module['route']);
             } catch (Throwable $exception) {
                 $this->flash('error', $exception->getMessage());
@@ -78,8 +85,11 @@ class ProjetController extends CrudController {
             'options' => $options,
             'returnTo' => $returnTo,
             'backLabel' => $this->buildBackLabel($returnTo, '/' . $this->module['route']),
-            'formHint' => 'Le forfait définit les quotas et le type de projet. Les rôles déterminent les responsables des étapes; les règles de validation s’appliquent au projet. Une modification de structure demande une confirmation avant de synchroniser le pipeline.',
-            'projectHasWorkflowHistory' => $projectHasWorkflowHistory
+            'formHint' => 'Le calendrier est resynchronisé uniquement si les dates, le type, les quotas ou le rythme de publication changent. Les autres réglages n’entraînent pas de réorganisation des dates.',
+            'projectHasWorkflowHistory' => $projectHasWorkflowHistory,
+            'projectPlanningChangeDetected' => $projectPlanningChangeDetected,
+            'projectCadenceChangeDetected' => $projectCadenceChangeDetected,
+            'projectPlanningInitialValues' => $projectPlanningInitialValues
         ]);
     }
 
@@ -124,20 +134,10 @@ class ProjetController extends CrudController {
         return (bool) $stmt->fetchColumn();
     }
 
-    private function hasStructuralProjectChanges(array $record, array $submitted): bool {
-        $fields = [
-            'client_id', 'configuration_mode', 'type_projet', 'date_debut', 'date_fin', 'abonnement_id',
-            'quota_videos_mensuel', 'quota_visuels_mensuel', 'canal_principal', 'sea_budget'
-        ];
-        foreach ($this->settingsModel->getProjectRoleFieldMap() as $field => $roles) {
-            $fields[] = $field;
-        }
-        foreach (array_unique($fields) as $field) {
-            if (!array_key_exists($field, $submitted)) { continue; }
-            $before = trim((string) ($record[$field] ?? ''));
-            $after = trim((string) $submitted[$field]);
-            if ($before !== $after) { return true; }
-        }
-        return false;
+    private function hasCadenceChanges(array $record, array $submitted): bool {
+        if (!isset($submitted['cadence_present'])) { return false; }
+        $posted = EditorialCadence::normalize((array) ($submitted['cadence'] ?? []));
+        $current = EditorialCadence::normalize(CadenceRevision::latest((string) ($record['publication_rules'] ?? '')));
+        return $posted !== $current;
     }
 }

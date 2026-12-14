@@ -11,6 +11,7 @@ Sécuriser les changements de configuration de projet et permettre d’ajouter a
 - Lots 13 à 15 poussés dans `ace70dc`; état détaillé dans `docs/ui-ux/lots-13-15-audit.md`.
 - Audit statique des lots 16 à 23 consigné dans `docs/ui-ux/lots-16-23-audit.md`.
 - Lot 16 : formulaire projet explicite sur les effets du forfait, des rôles et des validations. Toute modification structurelle ciblée sur un projet avec pipeline exige une confirmation côté serveur avant la synchronisation. Pas de changement des transitions ni des règles d’accès.
+- Ajustement Lot 16 : la confirmation serveur et la synchronisation du calendrier ne se déclenchent que si les dates, le type, les quotas ou la cadence changent effectivement. Les révisions de cadence inchangées sont ignorées; l’interface n’affiche leurs confirmations que lorsqu’une règle de rythme est modifiée. Un changement de rôle ne resynchronise pas les dates : seules les tâches héritant encore de l’ancienne assignation sont réaffectées, sans modifier leur date ou leur statut.
 - Lot 19 : l’écran Matrice ouvre maintenant sur la bibliothèque client, sans présélectionner la première matrice; Créer reste une action explicite et la matrice est facultative.
 - Utilisateurs : le statut du compte global reste visible, mais la colonne redondante de statut d’adhésion est retirée. Une adhésion suspendue affiche l’état et propose Réactiver (seulement si le compte global est actif) ou Supprimer l’adhésion. La réactivation n’agit que sur `tenant_memberships`; la suppression ne touche ni le compte global ni les données/mappings Dolibarr. Le propriétaire reste protégé.
 - Correction en cours : le vrai chevauchement vient du caractère sticky de l’en-tête global et de la barre d’étapes, qui recouvrent le premier panneau quand le navigateur conserve une position de défilement. Les deux sont remis dans le flux normal du document.
@@ -48,13 +49,13 @@ Sécuriser les changements de configuration de projet et permettre d’ajouter a
 
 ## État actuel
 
-Les lots 11 à 15 sont poussés. Les lots 16 à 23 sont en cours; le garde-fou d’édition projet et l’accueil bibliothèque du Lot 19 sont codés localement avec leur audit. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, application de migration ou modification de données n’a été effectué.
+Les lots 11 à 15 sont poussés. Les lots 16 à 23 sont en cours; le garde-fou d’édition projet, l’ajustement du déclenchement de synchronisation et l’accueil bibliothèque du Lot 19 sont codés localement avec leur audit. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, application de migration ou modification de données n’a été effectué.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
 Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partagent le même ensemble de livrables; le mode choisi et le mois sont conservés lors du chargement d’un autre mois et au retour de la fiche contenu. Le mode Calendrier conserve le projet/mois. Il n’existe toujours pas de fil général de commentaires distinct de l’historique de validation.
 
-Lots 16–17 : l’édition projet demande une confirmation serveur pour les changements structurels en présence d’un pipeline. Le calendrier expose une création directe avec fichier, titre, type, date, réseau et description facultative; les étapes créatives sont closes, les validations projet restent exigées, et l’origine directe est protégée des quotas/révisions. La migration `20261214_001_direct_deliverables.sql` n’est pas appliquée. L’import de ces créations directes n’est pas encore intégré.
+Lots 16–17 : l’édition projet demande une confirmation uniquement pour les changements réels de planification; les rôles peuvent réaffecter les tâches héritées sans déplacer les dates, et les autres réglages ne relancent pas le calendrier. Le calendrier expose une création directe avec fichier, titre, type, date, réseau et description facultative; les étapes créatives sont closes, les validations projet restent exigées, et l’origine directe est protégée des quotas/révisions. La migration `20261214_001_direct_deliverables.sql` n’est pas appliquée. L’import de ces créations directes n’est pas encore intégré.
 
 ## Problèmes rencontrés
 
@@ -81,4 +82,5 @@ Rétablir MySQL de recette, appliquer la migration approuvée, puis recetter les
 - Gestion utilisateurs : lint PHP contrôleur/modèle/registre/vue : **PASS**; `git diff --check` : **PASS**. La recette MySQL sur les adhésions réelles reste à faire.
 - Lots 16 à 23 : lint PHP des contrôleurs/vues concernés à exécuter avant livraison; aucune recette MySQL/browser réalisée pour cette tranche.
 - Lots 16–17 : lint PHP des contrôleurs, services workflow, modèle calendrier, helper cadence et vue calendrier : **PASS**; `git diff --check` : **PASS**. Recette MySQL/navigateur non exécutée, MySQL local indisponible. Migration `20261214_001_direct_deliverables.sql` en attente; import Excel/CSV des contenus directs non implémenté.
+- Correctif d’édition projet : lint PHP des contrôleurs, modèles, helper et vues concernés : **PASS**; `node --check` des scripts cadence/confirmation : **PASS**; `git diff --check` : **PASS**. Recette MySQL et contrôle navigateur non exécutés, car MySQL local reste indisponible.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

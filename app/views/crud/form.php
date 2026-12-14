@@ -37,14 +37,14 @@ function field_multiselect_values($value) {
     <?php if (!empty($formHint)): ?>
         <div class="info-banner"><?= htmlspecialchars($formHint) ?></div>
     <?php endif; ?>
-    <form method="post" class="form-grid two-columns crud-entity-form" <?= form_has_files($module['formFields']) ? 'enctype="multipart/form-data"' : '' ?>>
+    <form method="post" class="form-grid two-columns crud-entity-form" <?= form_has_files($module['formFields']) ? 'enctype="multipart/form-data"' : '' ?> <?= ($module['route'] ?? '') === 'projet' && !empty($record['id']) ? 'data-project-planning-initial="' . htmlspecialchars(json_encode($projectPlanningInitialValues ?? $record, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '"' : '' ?>>
         <?php if (!empty($returnTo)): ?>
             <input type="hidden" name="return_to" value="<?= htmlspecialchars($returnTo) ?>">
         <?php endif; ?>
         <?php if (($module['route'] ?? '') === 'projet' && !empty($record['id']) && !empty($projectHasWorkflowHistory)): ?>
-            <div class="info-banner field-wide" role="note">
-                <strong>Projet déjà engagé.</strong> Modifier le client, les dates, le forfait, les quotas, les réseaux ou les responsables peut resynchroniser les tâches et déplacer des contenus futurs. Vérifiez le calendrier et les échéances après l’enregistrement.
-                <label class="field project-reconfiguration-confirm"><input type="checkbox" name="confirm_project_reconfiguration" value="1" <?= !empty($record['confirm_project_reconfiguration']) ? 'checked' : '' ?>> Je confirme la reconfiguration du pipeline si j’ai modifié ces réglages.</label>
+            <div class="info-banner field-wide project-reconfiguration-confirm" data-project-planning-confirmation role="note" <?= empty($projectPlanningChangeDetected) ? 'hidden' : '' ?>>
+                <strong>Modification de la planification.</strong> Les dates, le type ou les quotas ont changé. Confirmez pour synchroniser les échéances et contenus futurs.
+                <label class="field"><input type="checkbox" name="confirm_project_reconfiguration" value="1" <?= !empty($record['confirm_project_reconfiguration']) ? 'checked' : '' ?>> Je confirme la mise à jour du calendrier.</label>
             </div>
         <?php endif; ?>
         <?php if(($module['table']??'')==='projets')require __DIR__.'/editorial-cadence.php'; ?><?php if(($module['table']??'')==='projets')require __DIR__.'/validation-policy.php'; ?>
@@ -156,4 +156,4 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
-<?php if(($module['route']??'')==='projet'): ?><script src="<?= htmlspecialchars(app_url('/public/assets/project-simple-options.js')) ?>"></script><?php endif ?>
+<?php if(($module['route']??'')==='projet'): ?><script src="<?= htmlspecialchars(app_url('/public/assets/project-simple-options.js')) ?>"></script><?php if(!empty($record['id'])): ?><script src="<?= htmlspecialchars(app_url('/public/assets/project-planning-confirmation.js?v=1')) ?>"></script><?php endif ?><?php endif ?>

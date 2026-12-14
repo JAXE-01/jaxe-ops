@@ -23,8 +23,8 @@ class CadenceRevision {
         $q=$db->prepare('SELECT * FROM projets WHERE id=? FOR UPDATE');$q->execute([$id]);$project=$q->fetch(PDO::FETCH_ASSOC);
         if(!$project)throw new RuntimeException('Projet introuvable.');
         $raw=(string)($project['publication_rules']??'');
-        // Même sans changement visuel des règles, rejouer la répartition permet
-        // de réparer les calendriers historiques mal ordonnés.
+        $current=self::latest($raw);
+        if(EditorialCadence::normalize($current)===$rules)return;
         $q=$db->prepare('SELECT * FROM plans_mensuels WHERE projet_id=? ORDER BY periode_mois FOR UPDATE');$q->execute([$id]);$plans=$q->fetchAll(PDO::FETCH_ASSOC);
         if(!$plans){$db->prepare('UPDATE projets SET publication_rules=? WHERE id=?')->execute([$rules?json_encode($rules,JSON_UNESCAPED_UNICODE):null,$id]);return;}
         $effective=(string)($data['cadence_effective_month']??'');

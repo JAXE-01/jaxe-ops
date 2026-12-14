@@ -37,12 +37,25 @@ class ProjectModel extends CrudModel {
         if(!$previous) throw new RuntimeException('Projet inaccessible.');
         $this->db->beginTransaction();
         try {
-            $result=parent::update($id,$this->normalizeProjectPayload($data)); EditorialCadence::save($this->db,(int)$id,$data); ValidationPolicy::saveProject((int)$id,$data);
+            $normalized=$this->normalizeProjectPayload($data);
+            $rolesChanged=false;
+            foreach($this->settingsModel->getProjectRoleFieldMap() as $field=>$roles){if((string)($previous[$field]??'')!==(string)($normalized[$field]??'')){$rolesChanged=true;break;}}
+            $result=parent::update($id,$normalized); EditorialCadence::save($this->db,(int)$id,$data); ValidationPolicy::saveProject((int)$id,$data);
             if(isset($data['social_pages_present'])) ProjectSocialPages::save((int)$id,(int)$data['client_id'],(array)($data['social_page_ids']??[]));
             elseif(isset($data['client_id'])&&(int)$data['client_id']!==(int)$previous['client_id']) ProjectSocialPages::save((int)$id,(int)$data['client_id'],[]);
-            if(CadenceRevision::hasHistory($this->db,(int)$id))PipelineService::syncProject((int)$id);
+            if($rolesChanged)PipelineService::syncProjectAssignees((int)$id,$previous);
             $this->db->commit();return $result;
         } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+    }
+
+    public function hasPlanningChanges($id, array $data): bool {
+        $current = $this->getById($id);
+        if (!$current) throw new RuntimeException('Projet inaccessible.');
+        $next = $this->normalizeProjectPayload($data);
+        foreach (['date_debut', 'date_fin', 'type_projet', 'quota_videos_mensuel', 'quota_visuels_mensuel'] as $field) {
+            if (trim((string) ($current[$field] ?? '')) !== trim((string) ($next[$field] ?? ''))) return true;
+        }
+        return false;
     }
 
     public function extendOneMonth($id) {

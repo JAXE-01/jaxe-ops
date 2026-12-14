@@ -117,6 +117,44 @@ class PipelineService {
         if(!$hasCadenceHistory)self::reconcileTaskTransitions($pdo, (int) $project['id']);
     }
 
+    /** Update inherited assignees without rebuilding dates, slots, or workflow states. */
+    public static function syncProjectAssignees(int $projectId, array $previousProject): void {
+        $pdo=Database::getConnection();
+        $project=self::getProject($pdo,$projectId);
+        if(!$project)return;
+        $oldCreative=self::getCreativeOwnerId($previousProject);
+        $newCreative=self::getCreativeOwnerId($project);
+        $oldCamera=self::getCameraOwnerId($previousProject);
+        $newCamera=self::getCameraOwnerId($project);
+        $oldEditor=self::getVideoEditorOwnerId($previousProject);
+        $newEditor=self::getVideoEditorOwnerId($project);
+        $oldValidationClient=self::getValidationClientOwnerId($previousProject);
+        $newValidationClient=self::getValidationClientOwnerId($project);
+        $owners=[
+            'Strategie'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+            'Calendrier'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+            'Reporting'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+            'Optimisation'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+            'Validation interne'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+            'Interactions'=>[$previousProject['cm_id']??null,$project['cm_id']??null],
+            'Publication'=>[$previousProject['cm_id']??null,$project['cm_id']??null],
+            'Collecte KPI'=>[$previousProject['cm_id']??null,$project['cm_id']??null],
+            'Script'=>[$oldCreative,$newCreative],'Brief'=>[$oldCreative,$newCreative],'Production'=>[$oldCreative,$newCreative],
+            'Tournage'=>[$oldCamera,$newCamera],'Montage'=>[$oldEditor,$newEditor],
+            'Validation client'=>[$oldValidationClient,$newValidationClient],
+            'Onboarding'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+        ];
+        $query=$pdo->prepare('SELECT id,type_tache,auteur_id FROM taches_pipeline WHERE projet_id=?');
+        $query->execute([$projectId]);
+        $update=$pdo->prepare('UPDATE taches_pipeline SET auteur_id=? WHERE id=?');
+        foreach($query->fetchAll(PDO::FETCH_ASSOC) as $task){
+            $type=(string)$task['type_tache'];
+            if(!isset($owners[$type]))continue;
+            [$oldOwner,$newOwner]=$owners[$type];
+            if((int)($task['auteur_id']??0)===(int)($oldOwner??0))$update->execute([$newOwner?:null,(int)$task['id']]);
+        }
+    }
+
     public static function createDirectDeliverable(int $projectId, int $planId, string $type, string $title, string $date, string $channel, array $files, string $caption = ''): int {
         $pdo = Database::getConnection();
         $ownsTransaction = !$pdo->inTransaction();
