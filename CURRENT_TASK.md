@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Fiabilité des calendriers et simplification Kanban sur `codex/strax-v3.0-refonte-ux`, après les lots UX 18 et 19.
+Recette des lots UX 20 et 21 sur `codex/strax-v3.0-refonte-ux` : capacités sociales simulées, parcours utilisateurs et séparation des réglages.
 
 ## Objectif
 
-Éviter que les tâches des mois échus encombrent la file quotidienne sans perdre leur historique; faire ouvrir chaque carte Kanban sur l’étape active et réduire son contenu visuel; cadrer un centre Fiabilité pour les dates de publication, l’exécution par réseau, les résultats disponibles et les fêtes importantes.
+Confirmer les capacités de publication réellement codées sans post réel; recetter les changements d’adhésion et rôles sans toucher au compte global/Dolibarr; clarifier les audiences des paramètres et identifier les limites multi-tenant.
 
 ## Travail réalisé
 
@@ -21,6 +21,11 @@ Fiabilité des calendriers et simplification Kanban sur `codex/strax-v3.0-refont
 - File de travail : les tâches des calendriers mensuels antérieurs au mois courant sont exclues des filtres actifs et proposées dans « Mois précédents »; les enregistrements restent intacts. Les tâches sans plan mensuel conservent leur comportement.
 - Kanban : les cartes sont allégées et montrent aperçu (si disponible), titre, date et étape; elles ouvrent la tâche non terminée du livrable, ou la fiche contenu une fois le workflow terminé.
 - Centre Fiabilité : besoin cadré dans `docs/ui-ux/roadmap-v3.md`; l’agrégation et l’écran dédiés restent à concevoir après confirmation des sources pour résultat par réseau et événement férié.
+- Lot 20 : OAuth de LinkedIn/YouTube/TikTok simulé (75 contrôles passants). Le contrôle capacités couvre Facebook/Instagram/LinkedIn/YouTube et garde TikTok sans publication; la destination partage la porte `SocialPublishingCapability` avec le compositeur et montre les jetons expirés.
+- Lot 20 : les capacités réelles au code sont Facebook texte/photo, Instagram une image JPEG publique HTTPS, LinkedIn texte seulement, YouTube vidéo MP4; TikTok est connexion/collecte, sans publication. Aucun envoi réel.
+- Lot 21 : l’audit statique confirme les chemins suspension/réactivation/retrait d’adhésion protégés par permission et tenant; le propriétaire et le compte courant sont protégés, et le compte global/mappings Dolibarr ne sont pas supprimés. Les essais MySQL par profil sont bloqués.
+- Lot 21 : Paramètres sépare visuellement les réglages métier partagés, préférences personnelles/interface et espace SaaS. `app_settings` et `role_permissions` sont globaux dans le schéma; une isolation par tenant nécessite décision/migration.
+- Lot 21 : correction d’une faille d’action groupée : les rôles/statuts globaux de comptes multi-tenant sont désormais protégés; actions sensibles du propriétaire refusées. Ajout de `scripts/managed-user-scope-regression-check.php`, 9 assertions isolées passantes avec mappings Dolibarr inchangés.
 
 - Lot 4 : recherche projet par nom de projet ou de client, en complément des filtres existants; navigation Vue d’ensemble / Stratégie / Contenus / Calendrier / Résultats depuis la fiche projet, avec liens filtrés par permission.
 - Les valeurs d’une idée stratégique synchronisée sont copiées au contenu et au snapshot `content_compositions`; la banque bloque la modification d’idées synchronisées. La fiche projet garde les paramètres client, projet et mois lors du lien vers la matrice.
@@ -51,11 +56,13 @@ Fiabilité des calendriers et simplification Kanban sur `codex/strax-v3.0-refont
 - `app/views/calendrier/index.php`, `app/views/calendrier/projet.php`, `app/views/calendrier/projet_board.php`, `app/views/calendrier/contenu.php`
 - `public/assets/project-calendar-compact.css`
 - `app/views/validation-masse/index.php`, `public/assets/bulk-validation.js`
+- `app/models/ManagedUserModel.php`, `app/views/social-publishing/destinations.php`, `app/views/settings/index.php`
+- `scripts/network-adapters-regression-check.php`, `scripts/managed-user-scope-regression-check.php`
 - `docs/ui-ux/fondations-et-navigation.md`, `PROJECT_CONTEXT.md`
 
 ## État actuel
 
-Les lots 18–19 sont commités et poussés sur `codex/strax-v3.0-refonte-ux` (commit `1ff8c13`), mais leur migration reste à valider sur MySQL. La passe actuelle modifie la file de travail et le Kanban; elle n’est pas encore commitée. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS ni application de migration n’a été effectué.
+Les lots 18–19 et la séparation historique/kanban sont poussés sur `codex/strax-v3.0-refonte-ux` (`1ff8c13`, `00f3c19`). Les corrections UX 20–21 de cette passe sont locales et non commités. Les scripts OAuth/adaptateurs passent sans credentials ni publication réelle. Le test OAuth stockage requiert `STRAX_SQL_TEST_DSN`; le test de cycle Instagram s’arrête au démarrage MySQL, indisponible localement. Le lancement de `mysqld.exe` échoue car le compte n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; 3306 reste fermé. Aucun changement d’ACL ni application de migration n’a été effectué.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
@@ -71,7 +78,7 @@ Lots 16–17 : l’édition projet demande une confirmation uniquement pour les 
 
 ## Prochaine étape
 
-Faire la recette de la file Mon travail et des destinations Kanban sur MySQL/navigateur; concevoir ensuite le centre Fiabilité avec définitions par destination, source/fraîcheur des métriques et alertes événementielles. Rétablir MySQL de recette pour les migrations en attente; aucun envoi social réel pendant les recettes.
+Rétablir une base MySQL de recette pour les tests de publication simulés et les parcours utilisateurs multi-tenant. Définir si `app_settings`/`role_permissions` doivent rester des réglages SaaS globaux ou devenir configurables par entreprise avant migration. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -92,4 +99,5 @@ Faire la recette de la file Mon travail et des destinations Kanban sur MySQL/nav
 - Mode de livraison projet et filtre de statut : lint PHP sur pipeline, modèles, contrôleurs, scopes, vues et registre : **PASS**; `git diff --check` : **PASS**. Les migrations et la recette MySQL/browser restent à faire, base locale toujours indisponible.
 - Lots 18–19 : `php -l` des contrôleurs client/actifs/matrice, helper historique et vues touchées : **PASS**; `git diff --check` : **PASS**. Migration et recette MySQL/navigateur non exécutées, base locale indisponible.
 - File/kanban fiabilité : lint PHP sur modèle, contrôleur et vues modifiés : **PASS**; `git diff --check` : **PASS**. Recette MySQL et navigateur non exécutée; centre Fiabilité dédié non encore développé.
+- Lots 20–21 : `test-network-oauth.php` **PASS (75 assertions simulées)**; `network-adapters-regression-check.php` **PASS**; `managed-user-scope-regression-check.php` **PASS (9 assertions sur SQLite mémoire)**; lint PHP des vues, modèle, contrôleur et scripts **PASS**; `git diff --check` **PASS**. Test OAuth stockage **NON EXÉCUTÉ** (DSN MySQL isolée absente); test de publication Instagram **BLOQUÉ** au bootstrap (3306 indisponible). Aucun post réel envoyé.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

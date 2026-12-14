@@ -17,7 +17,9 @@ uasort($groups,static fn($a,$b)=>strcasecmp($a['name'],$b['name']));
 <?php foreach($group['items'] as$c):
 $scopes=(array)json_decode((string)($c['scopes_json']??'[]'),true);
 $networkOnly=in_array($c['provider'],['tiktok','linkedin','youtube'],true);
-$ready=!$networkOnly&&!empty($c['last_validated_at'])&&($c['provider']==='facebook'?in_array('pages_manage_posts',$scopes,true):(bool)array_intersect(['instagram_content_publish','instagram_business_content_publish'],$scopes));
+$ready=SocialPublishingCapability::canPublish($c);
+$expired=!empty($c['token_expires_at'])&&strtotime((string)$c['token_expires_at'])<=time();
+$connectionState=$c['status']!=='Connected'?'À connecter':($expired?'Accès expiré':($c['provider']==='tiktok'?'Connecté · lecture seule':($ready?'Prête':($networkOnly?'Publication non autorisée':'Droits à vérifier'))));
 ?>
 <article data-connection-row data-destination-searchable="<?= $e(mb_strtolower($group['name'].' '.$c['account_label'])) ?>">
 <?php if(!empty($managePage)&&$canManage): ?><label class="connection-selector" title="Sélectionner <?= $e($c['account_label']) ?>"><input type="checkbox" name="connection_ids[]" value="<?= (int)$c['id'] ?>" form="connection-bulk-form" data-connection-select><span class="sr-only">Sélectionner</span></label><?php endif ?>
@@ -34,7 +36,7 @@ $ready=!$networkOnly&&!empty($c['last_validated_at'])&&($c['provider']==='facebo
 }) ?></small>
 <?php endif ?>
 <?php if(!empty($managePage)&&$canManage): ?><details class="connection-edit"><summary>Modifier</summary><form method="post" action="<?= $e(route_url('/social-connection')) ?>" data-account-form><input type="hidden" name="action" value="update"><input type="hidden" name="connection_id" value="<?= (int)$c['id'] ?>"><label>Nom<input name="account_label" value="<?= $e($c['account_label']) ?>" required maxlength="190"></label><label>Client<select name="client_id" required><?php foreach($clients as$client): ?><option value="<?= (int)$client['id'] ?>" <?= (int)$client['id']===(int)$c['client_id']?'selected':'' ?>><?= $e($client['name']) ?></option><?php endforeach ?></select></label><button class="icon-action save" type="submit" title="Enregistrer" aria-label="Enregistrer"><svg viewBox="0 0 24 24"><path d="M5 4h12l2 2v14H5zM8 4v6h8V4M8 20v-6h8v6"/></svg></button></form><form method="post" action="<?= $e(route_url('/social-connection')) ?>" data-account-form data-confirm-remove><input type="hidden" name="action" value="remove"><input type="hidden" name="connection_id" value="<?= (int)$c['id'] ?>"><button class="icon-action remove" type="submit" title="Retirer" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button></form></details><?php endif ?>
-</div><span class="connection-state"><?= $e($c['status']==='Connected'?($networkOnly?'Compte connecté':($ready?'Prête':'Droits incomplets')):'À connecter') ?></span>
+</div><span class="connection-state"><?= $e($connectionState) ?></span>
 </article>
 <?php endforeach ?></div></details>
 <?php endforeach ?>

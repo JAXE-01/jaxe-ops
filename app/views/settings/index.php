@@ -94,13 +94,13 @@ function settings_wcag_level($ratio) {
 <div class="settings-workspace">
  <aside class="settings-secondary-sidebar" aria-label="Navigation des paramètres">
   <div class="settings-sidebar-head"><span class="settings-sidebar-eyebrow">Configuration</span><h2>Paramètres</h2><p>Sélectionnez une rubrique pour afficher ses options.</p><label class="settings-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Rechercher un paramètre" aria-label="Rechercher dans les paramètres" data-settings-search><kbd>Ctrl K</kbd></label><small class="settings-search-empty" data-settings-empty hidden>Aucune rubrique correspondante.</small></div>
-  <details class="settings-sidebar-group" open><summary>Pilotage opérationnel</summary><nav>
+  <details class="settings-sidebar-group" open><summary>Réglages métier partagés</summary><nav>
    <?php settings_section_card('defaults', 'Rôles projet', 'Équipe et responsabilités par défaut', $activeSection === 'defaults'); ?>
    <?php settings_section_card('types', 'Types & workflow vidéo', 'Prestations et règles de production', $activeSection === 'types'); ?>
    <?php settings_section_card('kpi', 'Réseaux & KPI', 'Indicateurs et collecte', $activeSection === 'kpi'); ?>
    <?php if ($canManageSettings): ?><?php settings_section_card('permissions', 'Permissions par rôle', 'Matrice des accès', $activeSection === 'permissions'); ?><?php settings_section_card('overrides', 'Surcharges utilisateur', 'Exceptions individuelles', $activeSection === 'overrides', ['override_user_id' => $selectedOverrideUserId ?? 0]); ?><?php endif; ?>
   </nav></details>
-  <details class="settings-sidebar-group" open><summary>Interface & qualité</summary><nav>
+  <details class="settings-sidebar-group" open><summary>Interface et préférences</summary><nav>
    <?php settings_section_card('appearance', 'Apparence', 'Couleurs et aperçu du calendrier', $activeSection === 'appearance'); ?>
    <?php settings_section_card('wcag', 'Contraste WCAG', 'Accessibilité de la palette', $activeSection === 'wcag'); ?>
   </nav></details>
@@ -173,7 +173,7 @@ function settings_wcag_level($ratio) {
 
     <div class="settings-section-groups">
         <div class="settings-section-block">
-            <h3>Pilotage operationnel</h3>
+            <h3>Réglages métier partagés</h3>
             <div class="settings-section-grid">
                 <?php settings_section_card('defaults', 'Roles projet', 'Assignes par defaut et responsabilites client', $activeSection === 'defaults'); ?>
                 <?php settings_section_card('types', 'Types & workflow video', 'Prestations, abonnements et regles de montage video', $activeSection === 'types'); ?>
@@ -186,7 +186,7 @@ function settings_wcag_level($ratio) {
         </div>
 
         <div class="settings-section-block">
-            <h3>Interface et qualite visuelle</h3>
+            <h3>Interface et préférences</h3>
             <div class="settings-section-grid">
                 <?php settings_section_card('appearance', 'Apercus couleurs', 'Palette du calendrier publication/global', $activeSection === 'appearance'); ?>
                 <?php settings_section_card('wcag', 'Audit contraste WCAG', 'Controle des contrastes et priorites de correction', $activeSection === 'wcag'); ?>
@@ -205,7 +205,7 @@ function settings_wcag_level($ratio) {
     </div>
 
     <?php if ($activeSection === ''): ?>
-        <div class="info-banner">Selectionne une section ci-dessus pour afficher son formulaire et masquer les autres zones de parametres.</div>
+        <div class="info-banner">Votre vue projet par défaut est personnelle. Les réglages métier et connecteurs configurés ici sont partagés par l’application; l’administration SaaS est séparée dans l’espace SaaS et réservée aux super-administrateurs.</div>
     <?php endif; ?>
 </section>
 
@@ -671,7 +671,7 @@ usort($priorityRows, static function ($left, $right) {
     <div class="panel-head">
         <div>
             <h2>Apercus et options de modification des couleurs</h2>
-            <p class="panel-subtitle">Personnalise chaque etat du calendrier publication/global avec apercu immediat.</p>
+            <p class="panel-subtitle">La préférence de vue ci-dessus est propre à votre compte; la palette enregistrée ici est partagée par l’application.</p>
         </div>
     </div>
 
