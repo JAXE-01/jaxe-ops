@@ -486,6 +486,7 @@ CREATE TABLE IF NOT EXISTS livrable_items (
     sous_type VARCHAR(80) NULL,
     nombre_pages INT DEFAULT 1,
     numero_ordre INT NOT NULL,
+    origine ENUM('forfait','direct') NOT NULL DEFAULT 'forfait',
     titre VARCHAR(190) NOT NULL,
     statut ENUM('Planifie','En production','Pret','Publie','Annule','Exclu') DEFAULT 'Planifie',
     date_prevue DATE NULL,

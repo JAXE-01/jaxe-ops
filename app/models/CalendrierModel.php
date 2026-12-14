@@ -501,7 +501,7 @@ class CalendrierModel extends Model {
                        p.nom AS projet_nom, p.id AS projet_id, p.client_id, p.campagne_id, p.canal_principal,
                        p.date_debut AS projet_date_debut, p.date_fin AS projet_date_fin, p.publication_rules,
                        c.entreprise AS client_nom, c.logo AS client_logo,
-                       li.titre AS livrable_titre, li.type_livrable, li.sous_type, li.nombre_pages, li.numero_ordre, li.date_prevue,
+                       li.titre AS livrable_titre, li.type_livrable, li.sous_type, li.nombre_pages, li.numero_ordre, li.date_prevue, li.origine, li.pieces_jointes,
                   u.nom AS auteur_nom,
                   ct.id AS content_id, ct.sujet AS contenu_sujet, ct.message AS contenu_message,
                   ct.objectif_publication, ct.cible_libre, ct.reseau_cible, ct.statut AS contenu_statut,
@@ -847,7 +847,7 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
                 SUM(CASE WHEN statut IN ('Pret', 'Publie') THEN 1 ELSE 0 END) AS livrables_livres,
                 SUM(CASE WHEN statut = 'Publie' THEN 1 ELSE 0 END) AS publies,
                 COUNT(*) AS livrables_prevus
-            FROM livrable_items WHERE plan_mensuel_id = :id");
+            FROM livrable_items WHERE plan_mensuel_id = :id AND origine='forfait'");
         $stmt->execute(['id' => $planId]);
         $summary = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
@@ -2854,6 +2854,19 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
     }
 
     private function isContentReady(array $row) {
+        if ((string) ($row['origine'] ?? '') === 'direct') {
+            $files = json_decode((string) ($row['pieces_jointes'] ?? '[]'), true);
+            $previewExtensions = (string) ($row['type_livrable'] ?? '') === 'Video' ? ['mp4', 'mov'] : ['jpg', 'jpeg', 'png', 'webp'];
+            $hasMedia = false;
+            foreach ((array) $files as $file) {
+                $extension = strtolower(pathinfo((string) ($file['path'] ?? $file['name'] ?? ''), PATHINFO_EXTENSION));
+                if (in_array($extension, $previewExtensions, true)) { $hasMedia = true; break; }
+            }
+            return trim((string) ($row['contenu_sujet'] ?? $row['sujet'] ?? '')) !== ''
+                && trim((string) ($row['reseau_cible'] ?? '')) !== ''
+                && trim((string) ($row['date_prevue'] ?? '')) !== ''
+                && $hasMedia;
+        }
         $hasMonthlyContext = !empty($row['campagne_id']) || trim((string) ($row['objectif_mois'] ?? '')) !== '';
         $hasKeyDates = trim((string) ($row['temps_forts_mois'] ?? '')) !== '';
         $hasContentInfo = trim((string) ($row['contenu_sujet'] ?? '')) !== ''

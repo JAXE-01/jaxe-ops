@@ -281,6 +281,61 @@ class CalendrierController extends Controller {
             $projectReturnUrl .= '?month=' . urlencode((string) $calendar['selectedMonth']);
         }
 
+        $canAddDirectDeliverable = $this->canManageContentSetup($currentUser) || $this->can('calendar.manage');
+        if ($this->isPost() && (string) ($_POST['manager_action'] ?? '') === 'add_direct_deliverable') {
+            $uploadedFiles = [];
+            try {
+                if (!$canAddDirectDeliverable) throw new RuntimeException('Vous ne pouvez pas ajouter de contenu à ce projet.');
+                $projectScope = Database::getConnection()->prepare('SELECT p.id,p.client_id,c.tenant_id,c.organization_id FROM projets p JOIN clients c ON c.id=p.client_id WHERE p.id=:project LIMIT 1');
+                $projectScope->execute(['project' => (int) $projectId]);
+                $projectRecord = $projectScope->fetch(PDO::FETCH_ASSOC) ?: null;
+                AgencyAccessPolicy::assertRecordCapability('projets', $projectRecord, 'content', true);
+                AgencyAccessPolicy::auditAccess('projets', (int) $projectId, 'content', $projectRecord ?? []);
+                $type = trim((string) ($_POST['direct_type'] ?? ''));
+                $allowedExtensions = $type === 'Video' ? ['mp4', 'mov'] : ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'psd', 'psb'];
+                $fileNames = (array) ($_FILES['direct_media']['name'] ?? []);
+                $uploadBytes = 0;
+                foreach ($fileNames as $index => $fileName) {
+                    $uploadError = (int) (($_FILES['direct_media']['error'][$index] ?? UPLOAD_ERR_NO_FILE));
+                    if ($uploadError === UPLOAD_ERR_NO_FILE) continue;
+                    $uploadBytes += (int) ($_FILES['direct_media']['size'][$index] ?? 0);
+                    if ($uploadBytes > 100 * 1024 * 1024) throw new RuntimeException('La taille totale des fichiers ajoutés ne peut pas dépasser 100 Mo.');
+                    $extension = strtolower(pathinfo((string) $fileName, PATHINFO_EXTENSION));
+                    if (!in_array($extension, $allowedExtensions, true)) throw new RuntimeException($type === 'Video' ? 'Pour une vidéo, ajoutez un fichier MP4 ou MOV.' : 'Pour un visuel, ajoutez une image, un PDF ou un fichier PSD/PSB.');
+                }
+                $uploadedFiles = $this->processUploads('direct_media', $allowedExtensions, []);
+                $planId = (int) ($_POST['plan_id'] ?? 0);
+                $planIsVisible = false;
+                foreach ((array) ($calendar['plans'] ?? []) as $planRow) {
+                    if ((int) ($planRow['id'] ?? 0) === $planId) { $planIsVisible = true; break; }
+                }
+                if (!$planIsVisible) throw new RuntimeException('Le mois de calendrier n’est plus disponible pour ce projet.');
+                $itemId = PipelineService::createDirectDeliverable(
+                    (int) $projectId,
+                    $planId,
+                    $type,
+                    trim((string) ($_POST['direct_title'] ?? '')),
+                    trim((string) ($_POST['direct_date'] ?? '')),
+                    trim((string) ($_POST['direct_channel'] ?? '')),
+                    $uploadedFiles,
+                    trim((string) ($_POST['direct_caption'] ?? ''))
+                );
+                $this->flash('success', 'Contenu déjà produit ajouté au calendrier et au workflow. Les validations prévues par le projet restent requises.');
+                $view = in_array((string) ($_POST['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_POST['view'] : 'kanban';
+                $this->redirect('/calendrier/projet/' . (int) $projectId . '?' . http_build_query(['month' => substr((string) $calendar['selectedMonth'], 0, 7), 'view' => $view, 'focus_deliverable' => $itemId]));
+            } catch (Throwable $exception) {
+                foreach ($uploadedFiles as $file) {
+                    $path = (string) ($file['path'] ?? '');
+                    if ($path !== '' && strpos($path, 'calendrier/') === 0) {
+                        $absolute = UPLOADS_PATH . '/' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
+                        if (is_file($absolute)) @unlink($absolute);
+                    }
+                }
+                $this->flash('error', $exception->getMessage());
+                $this->redirect($projectReturnUrl);
+            }
+        }
+
         if ($this->isPost() && (string) ($_POST['manager_action'] ?? '') === 'reassign_task') {
             $this->requirePermission('calendar.view');
 
@@ -396,6 +451,7 @@ class CalendrierController extends Controller {
             'nextCalendarUrl' => $nextCalendarUrl,
             'boardCurrentUserId' => UserScope::userId($currentUser),
             'boardCanManageAsCC' => $this->canManageBoardActions($currentUser),
+            'canAddDirectDeliverable' => $canAddDirectDeliverable,
             'boardReassignmentOptions' => $this->can('calendar.view') ? [
                 'creative' => (new SettingsModel())->getUserOptionsByRoles(['Admin', 'Createur', 'Designer', 'CC']),
                 'video' => (new SettingsModel())->getUserOptionsByRoles(['Admin', 'Cadreur', 'Videaste', 'CC']),

@@ -225,10 +225,29 @@ if (!function_exists('calendrier_can_manage_deliverable_date')) {
         <div class="panel-head">
             <div>
                 <h2>Mois <?= htmlspecialchars((string) $plan['index_mois']) ?> · <?= htmlspecialchars(date('F Y', strtotime($plan['periode_mois']))) ?></h2>
-                <p class="panel-subtitle">Prevu: <?= htmlspecialchars((string) $plan['livrables_prevus']) ?> livrable(s) · Livre: <?= htmlspecialchars((string) $plan['livrables_livres']) ?> · <span class="status-badge status-<?= htmlspecialchars(strtolower(str_replace(' ', '-', $plan['statut']))) ?>"><?= htmlspecialchars($plan['statut']) ?></span></p>
+                <p class="panel-subtitle">Prevu: <?= htmlspecialchars((string) $plan['livrables_prevus']) ?> livrable(s) au forfait · Livre: <?= htmlspecialchars((string) $plan['livrables_livres']) ?> · <span class="status-badge status-<?= htmlspecialchars(strtolower(str_replace(' ', '-', $plan['statut']))) ?>"><?= htmlspecialchars($plan['statut']) ?></span></p>
             </div>
             <span class="workflow-note">Les livrables du mois sont generes automatiquement depuis les quotas du projet.</span>
         </div>
+        <?php if (!empty($canAddDirectDeliverable)): ?>
+            <?php $planMonthValue = substr((string) ($plan['periode_mois'] ?? ''), 0, 7); $planMonthStart = $planMonthValue . '-01'; $planMonthEnd = date('Y-m-t', strtotime($planMonthStart)); ?>
+            <details class="panel direct-deliverable-panel">
+                <summary>Ajouter un contenu déjà produit</summary>
+                <p class="panel-subtitle">Aucun brief ni matrice requis. Ajoutez au moins un aperçu image (visuel) ou MP4/MOV (vidéo); les validations et la publication suivent toujours la politique du projet. Ce contenu est suivi hors quota du forfait.</p>
+                <form method="post" enctype="multipart/form-data" action="<?= htmlspecialchars(route_url('/calendrier/projet/' . (int) $project['id']) . '?' . http_build_query(['month' => $planMonthValue, 'view' => $activeContentView])) ?>" class="form-grid">
+                    <input type="hidden" name="manager_action" value="add_direct_deliverable">
+                    <input type="hidden" name="plan_id" value="<?= (int) $plan['id'] ?>">
+                    <input type="hidden" name="view" value="<?= htmlspecialchars($activeContentView) ?>">
+                    <label class="field"><span>Titre du contenu</span><input name="direct_title" maxlength="190" required></label>
+                    <label class="field"><span>Type</span><select name="direct_type" required><option value="Visuel">Visuel</option><option value="Video">Vidéo</option></select></label>
+                    <label class="field"><span>Date prévue</span><input type="date" name="direct_date" min="<?= htmlspecialchars($planMonthStart) ?>" max="<?= htmlspecialchars($planMonthEnd) ?>" required></label>
+                    <label class="field"><span>Réseau de publication</span><input name="direct_channel" maxlength="100" placeholder="Ex. Instagram" required></label>
+                    <label class="field"><span>Fichier déjà produit</span><input type="file" name="direct_media[]" accept="image/*,video/mp4,video/quicktime,application/pdf,.psd,.psb" multiple required><small>Visuel : image, PDF ou PSD/PSB. Vidéo : MP4 ou MOV.</small></label>
+                    <label class="field"><span>Description publication (facultative)</span><textarea name="direct_caption" rows="3"></textarea></label>
+                    <div class="form-actions"><button type="submit" class="button primary">Ajouter au calendrier</button></div>
+                </form>
+            </details>
+        <?php endif; ?>
 
         <?php $planStats = (array) ($calendarStatsByPlan[(int) ($plan['id'] ?? 0)] ?? []); ?>
         <div class="stats-grid">
@@ -336,6 +355,7 @@ if ($deliverableType === 'Video') {
                                 <tr id="deliverable-<?= htmlspecialchars((string) ($deliverable['id'] ?? 0)) ?>" class="<?= $focusedDeliverableId === (int) ($deliverable['id'] ?? 0) ? 'focus-deliverable-row' : '' ?>">
                                     <td data-label="Contenu">
                                         <strong><?= htmlspecialchars($deliverable['titre']) ?></strong>
+                                        <?php if (($deliverable['origine'] ?? '') === 'direct'): ?><span class="status-badge">Direct</span><?php endif; ?>
                                         <div class="mini-text">Statut: <span class="status-badge status-<?= htmlspecialchars(strtolower(str_replace(' ', '-', $deliverable['statut']))) ?>"><?= htmlspecialchars($deliverable['statut']) ?></span></div>
                                     </td>
                                     <td data-label="Format">
@@ -508,7 +528,7 @@ if ($deliverableType === 'Video') {
             <?php foreach ($kanbanStages as $column => $cards): ?>
                 <section class="project-kanban-column"><h3><?= htmlspecialchars($column) ?><span><?= count($cards) ?></span></h3>
                     <?php foreach ($cards as $card): $item = $card['deliverable']; $nextTask = $card['next_task']; ?>
-                        <article class="project-content-card"><a href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id'])) ?>"><strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong></a>
+                        <article class="project-content-card"><a href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id'])) ?>"><strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong></a><?php if (($item['origine'] ?? '') === 'direct'): ?><span class="status-badge">Direct</span><?php endif; ?>
                             <span><?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?><?= !empty($item['sous_type']) ? ' · ' . htmlspecialchars((string) $item['sous_type']) : '' ?> · <?= htmlspecialchars((string) ($item['date_prevue'] ?? 'Date à définir')) ?></span>
                             <small>Statut contenu : <?= htmlspecialchars((string) ($item['statut'] ?? 'Planifié')) ?></small>
                             <?php if ($nextTask): ?><small><?= (string) ($nextTask['statut'] ?? '') === 'Bloquee' ? 'Bloqué · ' : ((string) ($nextTask['statut'] ?? '') === 'Annulee' ? 'Correction demandée · ' : '') ?><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?> · <?= htmlspecialchars((string) ($nextTask['auteur_nom'] ?? 'Non assigné')) ?><?= !empty($nextTask['deadline']) ? ' · ' . htmlspecialchars((string) $nextTask['deadline']) : '' ?></small><?php else: ?><small>Workflow terminé</small><?php endif; ?>
@@ -528,6 +548,7 @@ if ($deliverableType === 'Video') {
                         <?php if ($imagePreview): ?><img src="<?= htmlspecialchars(upload_url((string) $imagePreview['path'])) ?>" alt="Aperçu de <?= htmlspecialchars((string) ($item['titre'] ?? 'contenu')) ?>" loading="lazy"><?php else: ?><span>Aucun aperçu image</span><?php endif; ?>
                     </a>
                     <a href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id']) . '?view=' . urlencode($activeContentView)) ?>"><strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong></a>
+                    <?php if (($item['origine'] ?? '') === 'direct'): ?><span class="status-badge">Direct</span><?php endif; ?>
                     <span><?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?><?= !empty($item['sous_type']) ? ' · ' . htmlspecialchars((string) $item['sous_type']) : '' ?> · <?= htmlspecialchars((string) ($item['date_prevue'] ?? 'Date à définir')) ?></span>
                     <small>Statut contenu : <?= htmlspecialchars((string) ($item['statut'] ?? 'Planifié')) ?></small>
                     <?php if ($nextTask): ?><small><?= (string) ($nextTask['statut'] ?? '') === 'Bloquee' ? 'Bloqué · ' : ((string) ($nextTask['statut'] ?? '') === 'Annulee' ? 'Correction demandée · ' : 'Prochaine étape : ') ?><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Workflow')) ?> · <?= htmlspecialchars((string) ($nextTask['auteur_nom'] ?? 'Non assigné')) ?><?= !empty($nextTask['deadline']) ? ' · ' . htmlspecialchars((string) $nextTask['deadline']) : '' ?></small><?php else: ?><small>Workflow terminé</small><?php endif; ?>

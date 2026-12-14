@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Audit et exécution initiale des lots UX 16 à 23 sur `codex/strax-v3.0-refonte-ux`.
+Exécution des lots UX 16 et 17 sur `codex/strax-v3.0-refonte-ux` : garde-fou d’édition projet et ajout direct de contenus déjà produits au calendrier.
 
 ## Objectif
 
-Auditer les formulaires de projet, le contenu direct, le répertoire client, les matrices, les réseaux sociaux, les rôles, le démarrage et les imports; commencer par les protections UX de création/édition de projet et documenter les dépendances de données avant les migrations.
+Sécuriser les changements de configuration de projet et permettre d’ajouter au calendrier un visuel ou une vidéo déjà produits, sans brief préalable, tout en respectant le pipeline et les validations configurées.
 
 ## Travail réalisé
 
@@ -54,6 +54,8 @@ La base MySQL locale est inaccessible en écriture au processus MariaDB; l’err
 
 Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partagent le même ensemble de livrables; le mode choisi et le mois sont conservés lors du chargement d’un autre mois et au retour de la fiche contenu. Le mode Calendrier conserve le projet/mois. Il n’existe toujours pas de fil général de commentaires distinct de l’historique de validation.
 
+Lots 16–17 : l’édition projet demande une confirmation serveur pour les changements structurels en présence d’un pipeline. Le calendrier expose une création directe avec fichier, titre, type, date, réseau et description facultative; les étapes créatives sont closes, les validations projet restent exigées, et l’origine directe est protégée des quotas/révisions. La migration `20261214_001_direct_deliverables.sql` n’est pas appliquée. L’import de ces créations directes n’est pas encore intégré.
+
 ## Problèmes rencontrés
 
 - Les scénarios de permission, validation, refus, resoumission et conflit concurrent exigent une recette MySQL par profil.
@@ -62,7 +64,7 @@ Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partage
 
 ## Prochaine étape
 
-Recetter sur MySQL la réactivation/suppression d’une adhésion suspendue, y compris compte global inactif, accès propriétaire et mappings Dolibarr. Poursuivre ensuite les lots 17 à 23 après validation des modèles de données et dépendances dans `docs/ui-ux/lots-16-23-audit.md`. Pour les connecteurs sociaux, utiliser des transports simulés. Aucun envoi social réel pendant les recettes.
+Rétablir MySQL de recette, appliquer la migration approuvée, puis recetter les cas du lot 16 et la création directe du lot 17 (fichiers, validations, quotas et révisions de cadence). Ensuite intégrer la création directe au modèle Excel/CSV. Poursuivre les lots 18 à 23 après validation des modèles dans `docs/ui-ux/lots-16-23-audit.md`. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -78,4 +80,5 @@ Recetter sur MySQL la réactivation/suppression d’une adhésion suspendue, y c
 - Lots 13 à 15 : lint PHP des modèles, contrôleurs, helper et vues modifiés : **PASS**; `git diff --check` : **PASS**; helper calendrier confirme les événements fixes et rappels mensuels de décembre 2026 : **PASS**. Migration et recettes MySQL/navigateur : **NON EXÉCUTÉES**, base locale indisponible.
 - Gestion utilisateurs : lint PHP contrôleur/modèle/registre/vue : **PASS**; `git diff --check` : **PASS**. La recette MySQL sur les adhésions réelles reste à faire.
 - Lots 16 à 23 : lint PHP des contrôleurs/vues concernés à exécuter avant livraison; aucune recette MySQL/browser réalisée pour cette tranche.
+- Lots 16–17 : lint PHP des contrôleurs, services workflow, modèle calendrier, helper cadence et vue calendrier : **PASS**; `git diff --check` : **PASS**. Recette MySQL/navigateur non exécutée, MySQL local indisponible. Migration `20261214_001_direct_deliverables.sql` en attente; import Excel/CSV des contenus directs non implémenté.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

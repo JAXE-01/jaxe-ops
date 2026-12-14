@@ -39,7 +39,7 @@ class CadenceRevision {
         $stats=['moved'=>0,'preserved'=>0,'extra'=>0];
         // Les reports provenant d'anciens plans ne doivent pas polluer le nouveau mois.
         // On conserve uniquement ceux qui ont réellement été publiés.
-        $carry=$db->prepare("SELECT li.* FROM livrable_items li JOIN plans_mensuels pm ON pm.id=li.plan_mensuel_id WHERE pm.projet_id=? AND pm.periode_mois<? AND li.date_prevue>=? AND COALESCE(li.statut,'') NOT IN ('Publie','Annule','Exclu') FOR UPDATE");
+        $carry=$db->prepare("SELECT li.* FROM livrable_items li JOIN plans_mensuels pm ON pm.id=li.plan_mensuel_id WHERE pm.projet_id=? AND pm.periode_mois<? AND li.date_prevue>=? AND li.origine<>'direct' AND COALESCE(li.statut,'') NOT IN ('Publie','Annule','Exclu') FOR UPDATE");
         $carry->execute([$id,$effective.'-01',$effective.'-01']);
         foreach($carry->fetchAll(PDO::FETCH_ASSOC)as$item){if(!self::isUntouched($db,$item,['date'=>$item['date_prevue'],'label'=>$item['titre'],'format'=>(string)$item['sous_type']],$project))continue;$db->prepare("UPDATE livrable_items SET statut='Annule' WHERE id=?")->execute([$item['id']]);$db->prepare("UPDATE taches_pipeline SET statut='Annulee' WHERE livrable_item_id=? AND statut<>'Terminee'")->execute([$item['id']]);$stats['extra']++;}
         foreach($plans as $plan){
@@ -49,6 +49,7 @@ class CadenceRevision {
             $newSlots=EditorialCadence::dates($rules,$project['date_debut'],$project['date_fin'],$month);
             $q=$db->prepare('SELECT * FROM livrable_items WHERE plan_mensuel_id=? ORDER BY type_livrable,numero_ordre FOR UPDATE');$q->execute([$plan['id']]);
             foreach($q->fetchAll(PDO::FETCH_ASSOC) as $item){
+                if((string)($item['origine']??'')==='direct'){$stats['preserved']++;continue;}
                 $type=$item['type_livrable'];$index=(int)$item['numero_ordre'];$slot=$newSlots[$type][$index-1]??null;
                 if(!$slot){if(self::isUntouched($db,$item,['date'=>$item['date_prevue'],'label'=>$item['titre'],'format'=>(string)$item['sous_type']],$project)){$db->prepare("UPDATE livrable_items SET statut='Annule' WHERE id=?")->execute([$item['id']]);$db->prepare("UPDATE taches_pipeline SET statut='Annulee' WHERE livrable_item_id=? AND statut<>'Terminee'")->execute([$item['id']]);}$stats['extra']++;continue;}
                 $old=$oldSlots[$type][$index-1]??null;
@@ -69,6 +70,7 @@ class CadenceRevision {
     public static function alignUntouchedItem(PDO $db,int $itemId,array $slot,array $project): bool {
         $q=$db->prepare('SELECT * FROM livrable_items WHERE id=?');$q->execute([$itemId]);$item=$q->fetch(PDO::FETCH_ASSOC);
         if(!$item)return false;
+        if((string)($item['origine']??'')==='direct')return false;
         $old=['date'=>(string)$item['date_prevue'],'label'=>(string)$item['titre'],'format'=>(string)$item['sous_type']];
         if(!self::isUntouched($db,$item,$old,$project))return false;
         $newDate=(string)$slot['date'];$slotLabel=trim((string)($slot['label']??''));$newLabel=$slotLabel!==''?$slotLabel:self::defaultTitle((string)$item['type_livrable'],substr($newDate,0,7),(int)$item['numero_ordre']);$newFormat=(string)($slot['format']??'');

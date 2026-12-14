@@ -109,12 +109,74 @@ class PipelineService {
             }
             if(!$hasCadenceHistory)self::syncContentReadinessForPlan($planId);
             if($hasCadenceHistory){
-                $actual=$pdo->prepare("UPDATE plans_mensuels SET videos_prevus=(SELECT COUNT(*) FROM livrable_items WHERE plan_mensuel_id=? AND type_livrable='Video' AND COALESCE(statut,'') NOT IN ('Annule','Exclu')),visuels_prevus=(SELECT COUNT(*) FROM livrable_items WHERE plan_mensuel_id=? AND type_livrable='Visuel' AND COALESCE(statut,'') NOT IN ('Annule','Exclu')),livrables_prevus=(SELECT COUNT(*) FROM livrable_items WHERE plan_mensuel_id=? AND COALESCE(statut,'') NOT IN ('Annule','Exclu')) WHERE id=?");
+                $actual=$pdo->prepare("UPDATE plans_mensuels SET videos_prevus=(SELECT COUNT(*) FROM livrable_items WHERE plan_mensuel_id=? AND type_livrable='Video' AND origine='forfait' AND COALESCE(statut,'') NOT IN ('Annule','Exclu')),visuels_prevus=(SELECT COUNT(*) FROM livrable_items WHERE plan_mensuel_id=? AND type_livrable='Visuel' AND origine='forfait' AND COALESCE(statut,'') NOT IN ('Annule','Exclu')),livrables_prevus=(SELECT COUNT(*) FROM livrable_items WHERE plan_mensuel_id=? AND origine='forfait' AND COALESCE(statut,'') NOT IN ('Annule','Exclu')) WHERE id=?");
                 $actual->execute([$planId,$planId,$planId,$planId]);
             }
         }
 
         if(!$hasCadenceHistory)self::reconcileTaskTransitions($pdo, (int) $project['id']);
+    }
+
+    public static function createDirectDeliverable(int $projectId, int $planId, string $type, string $title, string $date, string $channel, array $files, string $caption = ''): int {
+        $pdo = Database::getConnection();
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) $pdo->beginTransaction();
+        try {
+            $project = self::getProject($pdo, $projectId);
+            if (!$project) throw new RuntimeException('Projet introuvable.');
+            $planQuery = $pdo->prepare('SELECT id,periode_mois FROM plans_mensuels WHERE id=:plan AND projet_id=:project LIMIT 1 FOR UPDATE');
+            $planQuery->execute(['plan' => $planId, 'project' => $projectId]);
+            $plan = $planQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$plan) throw new RuntimeException('Le calendrier mensuel sélectionné ne correspond pas à ce projet.');
+            if (!in_array($type, ['Video', 'Visuel'], true)) throw new RuntimeException('Choisissez un type de contenu valide.');
+            if ($title === '' || mb_strlen($title) > 190) throw new RuntimeException('Le titre est obligatoire et limité à 190 caractères.');
+            if ($channel === '' || mb_strlen($channel) > 100) throw new RuntimeException('Le réseau de publication est obligatoire.');
+            $validDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            if (!$validDate || $validDate->format('Y-m-d') !== $date || substr($date, 0, 7) !== substr((string) $plan['periode_mois'], 0, 7)) throw new RuntimeException('La date doit être valide et appartenir au mois du calendrier sélectionné.');
+            $previewExtensions = $type === 'Video' ? ['mp4', 'mov'] : ['jpg', 'jpeg', 'png', 'webp'];
+            $hasPreview = false;
+            foreach ($files as $file) {
+                $extension = strtolower(pathinfo((string) ($file['path'] ?? $file['name'] ?? ''), PATHINFO_EXTENSION));
+                if (in_array($extension, $previewExtensions, true)) { $hasPreview = true; break; }
+            }
+            if (!$hasPreview) throw new RuntimeException('Ajoutez au moins un aperçu publiable (image pour un visuel, MP4/MOV pour une vidéo).');
+
+            $calendarQuery = $pdo->prepare("SELECT id,statut FROM taches_pipeline WHERE projet_id=:project AND plan_mensuel_id=:plan AND type_tache='Calendrier' ORDER BY id LIMIT 1");
+            $calendarQuery->execute(['project' => $projectId, 'plan' => $planId]);
+            $calendarTask = $calendarQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$calendarTask) throw new RuntimeException('La tâche Calendrier de ce mois est introuvable. Synchronisez d’abord le pipeline du projet.');
+
+            $orderQuery = $pdo->prepare('SELECT COALESCE(MAX(numero_ordre),0)+1 FROM livrable_items WHERE plan_mensuel_id=:plan AND type_livrable=:type');
+            $orderQuery->execute(['plan' => $planId, 'type' => $type]);
+            $order = max(1, (int) $orderQuery->fetchColumn());
+            $period = new DateTimeImmutable((string) $plan['periode_mois']);
+            $itemQuery = $pdo->prepare("INSERT INTO livrable_items (projet_id,plan_mensuel_id,type_livrable,numero_ordre,origine,titre,statut,date_prevue,canal,pieces_jointes) VALUES (:project,:plan,:type,:order,'direct',:title,'Planifie',:date,:channel,:files)");
+            $itemQuery->execute([
+                'project' => $projectId, 'plan' => $planId, 'type' => $type, 'order' => $order,
+                'title' => $title, 'date' => $date, 'channel' => $channel,
+                'files' => json_encode(array_values($files), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ]);
+            $itemId = (int) $pdo->lastInsertId();
+            self::ensureContentItem($pdo, $project, $planId, $itemId, $type, $order, DateTime::createFromImmutable($period));
+            $contentQuery = $pdo->prepare('UPDATE contenus SET sujet=:title,message=:caption,reseau_cible=:channel,statut=\'En production\' WHERE livrable_item_id=:item');
+            $contentQuery->execute(['title' => $title, 'caption' => $caption, 'channel' => $channel, 'item' => $itemId]);
+
+            self::ensureDeliverableChain($pdo, $project, $planId, (int) $calendarTask['id'], $type, $order, DateTime::createFromImmutable($period), $order);
+            $completedStages = $type === 'Video' ? ['Script', 'Tournage', 'Montage'] : ['Brief', 'Production'];
+            $finish = $pdo->prepare("UPDATE taches_pipeline SET statut='Terminee',notes=CONCAT(COALESCE(notes,''),' Contenu importé comme déjà produit; aucun brief préalable.') WHERE livrable_item_id=:item AND type_tache=:stage");
+            foreach ($completedStages as $stage) $finish->execute(['item' => $itemId, 'stage' => $stage]);
+            $dateStages = ['Script' => -6, 'Brief' => -6, 'Tournage' => -4, 'Production' => -3, 'Montage' => -2, 'Validation interne' => -2, 'Validation client' => -1, 'Publication' => 0, 'Collecte KPI' => 14];
+            $deadline = $pdo->prepare('UPDATE taches_pipeline SET deadline=:deadline WHERE livrable_item_id=:item AND type_tache=:stage');
+            $publicationDate = new DateTimeImmutable($date);
+            foreach ($dateStages as $stage => $offset) $deadline->execute(['deadline' => $publicationDate->modify(($offset >= 0 ? '+' : '') . $offset . ' days')->format('Y-m-d'), 'item' => $itemId, 'stage' => $stage]);
+            if ((string) ($calendarTask['statut'] ?? '') === 'Terminee') self::unlockChildren((int) $calendarTask['id']);
+            (new CalendrierModel())->syncDeliverableStatus($itemId);
+            if ($ownsTransaction) $pdo->commit();
+            return $itemId;
+        } catch (Throwable $exception) {
+            if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
+            throw $exception;
+        }
     }
 
     public static function unlockChildren($taskId) {
@@ -149,11 +211,12 @@ class PipelineService {
         $pdo = Database::getConnection();
         $sql = "SELECT tp.id, tp.statut, tp.type_tache,
                        pm.objectif_mois, pm.temps_forts_mois,
-                       p.campagne_id,
+                       p.campagne_id,li.origine,li.pieces_jointes,li.date_prevue,li.titre AS livrable_titre,
                        ct.sujet, ct.message, ct.objectif_publication, ct.cible_libre, ct.persona_id, ct.reseau_cible
                 FROM taches_pipeline tp
                 JOIN plans_mensuels pm ON pm.id = tp.plan_mensuel_id
                 JOIN projets p ON p.id = tp.projet_id
+                LEFT JOIN livrable_items li ON li.id = tp.livrable_item_id
                 LEFT JOIN contenus ct ON ct.livrable_item_id = tp.livrable_item_id
                 WHERE tp.plan_mensuel_id = :plan_id
                   AND tp.type_tache IN ('Brief', 'Script')";
@@ -408,12 +471,14 @@ class PipelineService {
         return self::getCreativeOwnerId($project);
     }
 
-    private static function ensureDeliverableChain(PDO $pdo, array $project, $planId, $calendarId, $type, $quantity, DateTime $period) {
+    private static function ensureDeliverableChain(PDO $pdo, array $project, $planId, $calendarId, $type, $quantity, DateTime $period, $onlyIndex = null) {
         if ($quantity <= 0) {
             return;
         }
 
-        for ($index = 1; $index <= $quantity; $index++) {
+        $startIndex = $onlyIndex === null ? 1 : max(1, (int) $onlyIndex);
+        $endIndex = $onlyIndex === null ? $quantity : $startIndex;
+        for ($index = $startIndex; $index <= $endIndex; $index++) {
             $itemId = self::ensureDeliverableItem($pdo, $project, $planId, $type, $index, $period);
             $validationPolicy=ValidationPolicy::forContent($pdo,(int)$project['id'],(int)$itemId); self::ensureContentItem($pdo, $project, $planId, $itemId, $type, $index, $period);
             $cadenceDate=null;if(isset($project['_cadence'])){$dateQuery=$pdo->prepare('SELECT date_prevue FROM livrable_items WHERE id=:id');$dateQuery->execute(['id'=>$itemId]);$cadenceDate=$dateQuery->fetchColumn();}
@@ -547,7 +612,7 @@ class PipelineService {
     }
 
     private static function ensureDeliverableItem(PDO $pdo, array $project, $planId, $type, $index, DateTime $period) {
-        $stmt = $pdo->prepare('SELECT id, date_prevue, statut FROM livrable_items WHERE plan_mensuel_id = :plan_mensuel_id AND type_livrable = :type_livrable AND numero_ordre = :numero_ordre LIMIT 1');
+        $stmt = $pdo->prepare('SELECT id, date_prevue, statut, origine FROM livrable_items WHERE plan_mensuel_id = :plan_mensuel_id AND type_livrable = :type_livrable AND numero_ordre = :numero_ordre LIMIT 1');
         $stmt->execute([
             'plan_mensuel_id' => $planId,
             'type_livrable' => $type,
@@ -555,6 +620,8 @@ class PipelineService {
         ]);
         $existing = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         $existingId = (int) ($existing['id'] ?? 0);
+
+        if ($existingId > 0 && (string) ($existing['origine'] ?? '') === 'direct') return $existingId;
 
         $slot=$project['_cadence'][$type][$index-1]??null;
         $datePrevue = $slot['date']??self::formatDate(clone $period, 5 + (($index - 1) * 7));
@@ -598,7 +665,7 @@ class PipelineService {
     }
 
     private static function reconcileCadenceExtras(PDO $pdo,int $planId,string $type,int $quantity): void {
-        $q=$pdo->prepare("SELECT li.id FROM livrable_items li WHERE li.plan_mensuel_id=? AND li.type_livrable=? AND li.numero_ordre>? AND COALESCE(li.statut,'') NOT IN ('Publie','Exclu') AND NOT EXISTS(SELECT 1 FROM taches_pipeline tp WHERE tp.livrable_item_id=li.id AND tp.type_tache='Publication' AND tp.statut='Terminee')");
+        $q=$pdo->prepare("SELECT li.id FROM livrable_items li WHERE li.plan_mensuel_id=? AND li.type_livrable=? AND li.numero_ordre>? AND li.origine='forfait' AND COALESCE(li.statut,'') NOT IN ('Publie','Exclu') AND NOT EXISTS(SELECT 1 FROM taches_pipeline tp WHERE tp.livrable_item_id=li.id AND tp.type_tache='Publication' AND tp.statut='Terminee')");
         $q->execute([$planId,$type,$quantity]);$ids=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
         foreach($ids as$id){$pdo->prepare("UPDATE livrable_items SET statut='Annule' WHERE id=?")->execute([$id]);$pdo->prepare("UPDATE taches_pipeline SET statut='Annulee' WHERE livrable_item_id=? AND statut<>'Terminee'")->execute([$id]);}
     }
@@ -675,6 +742,19 @@ class PipelineService {
     }
 
     private static function isContentReady(array $row) {
+        if ((string) ($row['origine'] ?? '') === 'direct') {
+            $files = json_decode((string) ($row['pieces_jointes'] ?? '[]'), true);
+            $previewExtensions = (string) ($row['type_livrable'] ?? '') === 'Video' ? ['mp4', 'mov'] : ['jpg', 'jpeg', 'png', 'webp'];
+            $hasPreview = false;
+            foreach ((array) $files as $file) {
+                $extension = strtolower(pathinfo((string) ($file['path'] ?? $file['name'] ?? ''), PATHINFO_EXTENSION));
+                if (in_array($extension, $previewExtensions, true)) { $hasPreview = true; break; }
+            }
+            return trim((string) ($row['sujet'] ?? $row['livrable_titre'] ?? '')) !== ''
+                && trim((string) ($row['reseau_cible'] ?? '')) !== ''
+                && trim((string) ($row['date_prevue'] ?? '')) !== ''
+                && $hasPreview;
+        }
         $hasMonthlyContext = (int) ($row['campagne_id'] ?? 0) > 0 || trim((string) ($row['objectif_mois'] ?? '')) !== '';
         $hasKeyDates = trim((string) ($row['temps_forts_mois'] ?? '')) !== '';
         $hasSpecificBrief = trim((string) ($row['sujet'] ?? '')) !== ''
