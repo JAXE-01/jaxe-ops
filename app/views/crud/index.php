@@ -222,7 +222,9 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                                         <?php elseif ($isUserModule && (string) ($row['membership_role'] ?? '') === 'Owner'): ?>
                                             <span class="mini-text" title="Le propriétaire ne peut pas être retiré depuis cette liste.">Propriétaire</span>
                                         <?php elseif ($isUserModule): ?>
-                                            <span class="mini-text" title="Cet accès n’est pas actif.">Accès suspendu</span>
+                                            <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/delete/' . $row[$module['primaryKey']])) ?>" aria-label="Supprimer l’adhésion à l’entreprise" title="Supprimer l’adhésion" onclick="return confirm('Supprimer définitivement cette adhésion à l’entreprise ? Le compte utilisateur et ses données Dolibarr seront conservés.');">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                            </a>
                                         <?php else: ?>
                                             <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/delete/' . $row[$module['primaryKey']])) ?>" aria-label="Supprimer" title="Supprimer" onclick="return confirm('Supprimer cet element ?');">
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>

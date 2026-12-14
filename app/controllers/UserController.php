@@ -43,8 +43,20 @@ class UserController extends CrudController {
                 && in_array((string) ($membership['status'] ?? ''), ['Actif', 'Invite'], true);
         });
         if (!$removable) {
+            $suspended = array_filter($memberships, static function ($membership) {
+                return (string) ($membership['membership_role'] ?? '') !== 'Owner'
+                    && (string) ($membership['status'] ?? '') === 'Suspendu';
+            });
+            if ($suspended) {
+                $stmt = $db->prepare("DELETE FROM tenant_memberships WHERE tenant_id=:tenant AND user_id=:user AND membership_role<>'Owner' AND status='Suspendu'");
+                $stmt->execute(['tenant' => TenantGuard::tenantId(), 'user' => $id]);
+                $this->flash($stmt->rowCount() ? 'success' : 'info', $stmt->rowCount()
+                    ? 'Adhésion supprimée de cette entreprise. Le compte utilisateur et ses données Dolibarr sont conservés.'
+                    : 'Cette adhésion a déjà été supprimée. Actualisez la liste.');
+                $this->redirect('/user');
+            }
             $hasOwner = (bool) array_filter($memberships, static fn($membership) => (string) ($membership['membership_role'] ?? '') === 'Owner');
-            $this->flash($hasOwner ? 'error' : 'info', $hasOwner ? 'Le propriétaire ne peut pas être retiré depuis la gestion des utilisateurs.' : 'L’accès de cette personne est déjà suspendu.');
+            $this->flash($hasOwner ? 'error' : 'info', $hasOwner ? 'Le propriétaire ne peut pas être retiré depuis la gestion des utilisateurs.' : 'Aucune adhésion supprimable n’a été trouvée. Actualisez la liste.');
             $this->redirect('/user');
         }
 
