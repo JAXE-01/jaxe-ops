@@ -1236,6 +1236,15 @@ html {
   font-size: 12px;
 }
 .project-kanban-column .project-content-card { margin-bottom: 8px; }
+.project-kanban-column { border-top: 3px solid var(--border-default, #dce5f0); }
+.project-kanban-column.stage-start { border-top-color: #8b98a8; }
+.project-kanban-column.stage-brief { border-top-color: #8b6bd6; }
+.project-kanban-column.stage-production { border-top-color: #2f80c1; }
+.project-kanban-column.stage-validation { border-top-color: #d99521; }
+.project-kanban-column.stage-delivery,
+.project-kanban-column.stage-publication { border-top-color: #16866c; }
+.project-kanban-column.stage-correction { border-top-color: #c44343; }
+.project-kanban-column.stage-done { border-top-color: #65a783; }
 .project-content-card {
   display: grid;
   gap: 6px;
@@ -1244,6 +1253,31 @@ html {
   border-radius: 10px;
   background: var(--surface-raised, #fff);
 }
+.kanban-content-card {
+  overflow: hidden;
+  gap: 5px;
+  padding: 0 0 10px;
+  color: var(--text-primary, #172b45);
+  text-decoration: none;
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.kanban-content-card:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(24, 48, 76, .1); }
+.kanban-content-card:focus-visible { outline: 3px solid var(--focus-ring, #2f80c1); outline-offset: 2px; }
+.kanban-content-card > strong,
+.kanban-content-card > .kanban-card-date,
+.kanban-content-card > .kanban-card-state { margin-inline: 10px; }
+.kanban-card-preview {
+  display: grid;
+  height: 94px;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-muted, #edf5fb);
+  color: var(--text-muted, #5a6f84);
+  font-size: 25px;
+}
+.kanban-card-preview img { width: 100%; height: 100%; object-fit: cover; }
+.kanban-card-date { color: var(--text-muted, #5a6f84); font-size: 12px; }
+.kanban-card-state { color: var(--text-muted, #5a6f84); font-size: 11px; }
 .project-content-card > a:not(.gallery-content-preview) { color: var(--accent-strong, #23537a); text-decoration: none; }
 .project-content-card > span,
 .project-content-card > small { color: var(--text-muted, #5a6f84); }

@@ -84,8 +84,15 @@ class DashboardModel extends Model {
      */
     public function getMyWorkData(array $currentUser, string $bucket = 'today', string $sort = 'priority', bool $team = false): array {
         $team = $team && !UserScope::isScopedOperationalUser($currentUser);
-        $scope = $this->myWorkScope($currentUser, $team);
+        // Keep the active queue focused on the current and future editorial
+        // cycles. Older monthly work remains available through the History tab.
+        $scope = $this->myWorkScope($currentUser, $team, $bucket === 'history');
         $counts = $this->myWorkCounts($scope);
+        if ($bucket !== 'history') {
+            $historyScope = $this->myWorkScope($currentUser, $team, true);
+            $historyCounts = $this->myWorkCounts($historyScope);
+            $counts['history'] = (int) ($historyCounts['history'] ?? 0);
+        }
         $rows = $this->myWorkRows($scope, $bucket, $sort);
         return ['tasks' => $rows, 'counts' => $counts, 'scope' => $team ? 'team' : 'personal'];
     }
@@ -96,12 +103,15 @@ class DashboardModel extends Model {
         return (int) ($this->myWorkCounts($scope)['unassigned'] ?? 0);
     }
 
-    private function myWorkScope(array $currentUser, bool $team): array {
+    private function myWorkScope(array $currentUser, bool $team, bool $history = false): array {
         $access = AgencyAccessPolicy::clientSqlScope('c', 'projects', 'my_work');
         $where = [
             "COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')",
             $access['sql'],
         ];
+        $where[] = $history
+            ? "tp.plan_mensuel_id IS NOT NULL AND EXISTS (SELECT 1 FROM plans_mensuels old_pm WHERE old_pm.id=tp.plan_mensuel_id AND old_pm.periode_mois < DATE_FORMAT(CURDATE(), '%Y-%m-01'))"
+            : "(tp.plan_mensuel_id IS NULL OR EXISTS (SELECT 1 FROM plans_mensuels active_pm WHERE active_pm.id=tp.plan_mensuel_id AND active_pm.periode_mois >= DATE_FORMAT(CURDATE(), '%Y-%m-01')))";
         $params = $access['params'];
         if (UserScope::isScopedOperationalUser($currentUser)) {
             $types = UserScope::allowedTaskTypes($currentUser);
@@ -143,6 +153,7 @@ class DashboardModel extends Model {
             SUM(CASE WHEN tp.type_tache IN ('Validation interne','Validation client') AND tp.statut IN ('A faire','En cours')
                 AND COALESCE(tp.validation_decision,'') NOT IN ('Valide','Non valide','Non requis') THEN 1 ELSE 0 END) AS approvals,
             SUM(CASE WHEN tp.auteur_id IS NULL AND tp.statut IN ('A faire','En cours') THEN 1 ELSE 0 END) AS unassigned
+            ,COUNT(*) AS history
             FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id
             WHERE {$scope['sql']}";
         $stmt = $this->db->prepare($sql);
@@ -165,6 +176,7 @@ class DashboardModel extends Model {
             'approvals' => "tp.type_tache IN ('Validation interne','Validation client') AND tp.statut IN ('A faire','En cours') AND COALESCE(tp.validation_decision,'') NOT IN ('Valide','Non valide','Non requis')",
             'blocked' => "tp.statut='Bloquee'",
             'unassigned' => "tp.auteur_id IS NULL AND tp.statut IN ('A faire','En cours')",
+            'history' => '1 = 1',
         ];
         if (!isset($filters[$bucket])) $bucket = 'today';
         $order = $sort === 'deadline'

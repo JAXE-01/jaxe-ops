@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Exécution des lots UX 18 et 19 sur `codex/strax-v3.0-refonte-ux` : répertoire Personne/Entreprise, contacts et documents client; historique complet des matrices et idées.
+Fiabilité des calendriers et simplification Kanban sur `codex/strax-v3.0-refonte-ux`, après les lots UX 18 et 19.
 
 ## Objectif
 
-Structurer l’identité client sans casser les données historiques, fournir les relations contact/document contrôlées, et tracer les évolutions et usages des idées de matrice sans réécrire les contenus synchronisés.
+Éviter que les tâches des mois échus encombrent la file quotidienne sans perdre leur historique; faire ouvrir chaque carte Kanban sur l’étape active et réduire son contenu visuel; cadrer un centre Fiabilité pour les dates de publication, l’exécution par réseau, les résultats disponibles et les fêtes importantes.
 
 ## Travail réalisé
 
@@ -18,6 +18,9 @@ Structurer l’identité client sans casser les données historiques, fournir le
 - Lot 19 : l’écran Matrice ouvre maintenant sur la bibliothèque client, sans présélectionner la première matrice; Créer reste une action explicite et la matrice est facultative.
 - Utilisateurs : le statut du compte global reste visible, mais la colonne redondante de statut d’adhésion est retirée. Une adhésion suspendue affiche l’état et propose Réactiver (seulement si le compte global est actif) ou Supprimer l’adhésion. La réactivation n’agit que sur `tenant_memberships`; la suppression ne touche ni le compte global ni les données/mappings Dolibarr. Le propriétaire reste protégé.
 - Correction en cours : le vrai chevauchement vient du caractère sticky de l’en-tête global et de la barre d’étapes, qui recouvrent le premier panneau quand le navigateur conserve une position de défilement. Les deux sont remis dans le flux normal du document.
+- File de travail : les tâches des calendriers mensuels antérieurs au mois courant sont exclues des filtres actifs et proposées dans « Mois précédents »; les enregistrements restent intacts. Les tâches sans plan mensuel conservent leur comportement.
+- Kanban : les cartes sont allégées et montrent aperçu (si disponible), titre, date et étape; elles ouvrent la tâche non terminée du livrable, ou la fiche contenu une fois le workflow terminé.
+- Centre Fiabilité : besoin cadré dans `docs/ui-ux/roadmap-v3.md`; l’agrégation et l’écran dédiés restent à concevoir après confirmation des sources pour résultat par réseau et événement férié.
 
 - Lot 4 : recherche projet par nom de projet ou de client, en complément des filtres existants; navigation Vue d’ensemble / Stratégie / Contenus / Calendrier / Résultats depuis la fiche projet, avec liens filtrés par permission.
 - Les valeurs d’une idée stratégique synchronisée sont copiées au contenu et au snapshot `content_compositions`; la banque bloque la modification d’idées synchronisées. La fiche projet garde les paramètres client, projet et mois lors du lien vers la matrice.
@@ -52,7 +55,7 @@ Structurer l’identité client sans casser les données historiques, fournir le
 
 ## État actuel
 
-Les lots 11 à 17 sont poussés. Les changements des lots 18–19 sont locaux et lintés, mais non vérifiés en base ni navigateur. La migration `20261214_003_client_directory_matrix_history.sql` est en attente; les lots 16–23 continuent. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS ni application de migration n’a été effectué.
+Les lots 18–19 sont commités et poussés sur `codex/strax-v3.0-refonte-ux` (commit `1ff8c13`), mais leur migration reste à valider sur MySQL. La passe actuelle modifie la file de travail et le Kanban; elle n’est pas encore commitée. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS ni application de migration n’a été effectué.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
@@ -68,7 +71,7 @@ Lots 16–17 : l’édition projet demande une confirmation uniquement pour les 
 
 ## Prochaine étape
 
-Rétablir MySQL de recette; examiner et appliquer les migrations 16–19 dans l’ordre, puis recetter création personne/entreprise, permissions de document, contact principal, consentements, historique et snapshots après archivage/synchronisation. Compléter ensuite l’édition/archivage contact/document et les imports selon le catalogue du lot 23. Aucun envoi social réel pendant les recettes.
+Faire la recette de la file Mon travail et des destinations Kanban sur MySQL/navigateur; concevoir ensuite le centre Fiabilité avec définitions par destination, source/fraîcheur des métriques et alertes événementielles. Rétablir MySQL de recette pour les migrations en attente; aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -88,4 +91,5 @@ Rétablir MySQL de recette; examiner et appliquer les migrations 16–19 dans l�
 - Correctif d’édition projet : lint PHP des contrôleurs, modèles, helper et vues concernés : **PASS**; `node --check` des scripts cadence/confirmation : **PASS**; `git diff --check` : **PASS**. Recette MySQL et contrôle navigateur non exécutés, car MySQL local reste indisponible.
 - Mode de livraison projet et filtre de statut : lint PHP sur pipeline, modèles, contrôleurs, scopes, vues et registre : **PASS**; `git diff --check` : **PASS**. Les migrations et la recette MySQL/browser restent à faire, base locale toujours indisponible.
 - Lots 18–19 : `php -l` des contrôleurs client/actifs/matrice, helper historique et vues touchées : **PASS**; `git diff --check` : **PASS**. Migration et recette MySQL/navigateur non exécutées, base locale indisponible.
+- File/kanban fiabilité : lint PHP sur modèle, contrôleur et vues modifiés : **PASS**; `git diff --check` : **PASS**. Recette MySQL et navigateur non exécutée; centre Fiabilité dédié non encore développé.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

@@ -31,6 +31,13 @@ Ce document transforme les demandes en lots ordonnés. Il ne certifie pas les co
 | 14 — Fiche de tâche simplifiée | Partiel | Contexte de tâche remonté dans l’en-tête et libellés d’action raccourcis. La matrice rôle/statut complète et les contrôles clavier/responsive restent à recetter avec plusieurs profils. |
 | 15 — Calendrier, indicateurs et jours fériés | Partiel | Définitions KPI documentées, jointure de complétion calendrier corrigée, rappels TG séparés des publications planifiées/confirmées et état partiel ajouté. Réconciliation SQL et recette des destinations restent bloquées par MySQL local indisponible. |
 
+## Besoins transverses — fiabilité des calendriers et Kanban
+
+- **Mon travail et mois échus :** une tâche liée à un calendrier mensuel antérieur au mois courant ne doit pas rester dans la file active quotidienne. Elle demeure consultable dans un filtre « Mois précédents » et dans son calendrier projet; aucune tâche ni donnée n’est supprimée. Les tâches sans calendrier mensuel gardent les règles actuelles. Les rappels de fiabilité doivent, eux, continuer à signaler les publications manquées.
+- **Centre Fiabilité :** créer une vue de contrôle pour les gestionnaires qui rapproche échéance éditoriale, programmation, résultat par destination sociale et métriques réellement disponibles. Mettre les fêtes/jours importants en première classe d’alertes : événement passé ou imminent sans contenu associé, contenu sans publication programmée, publication en échec/partielle, publication confirmée et résultats disponibles. Toujours distinguer « sans résultat collecté » de zéro, garder la provenance/pays et l’incertitude des dates mobiles. Aucun KPI d’engagement ne doit être inventé à partir d’une simple tâche terminée.
+- **Kanban projet :** représenter un seul livrable par carte, avec aperçu, titre, date et couleur discrète par étape. Réduire les métadonnées visibles; le clic ouvre la tâche active (Brief, Production, Validation, Publication/Livraison ou Correction) et non systématiquement la fiche contenu. Les contenus terminés ouvrent leur fiche. Les liens clavier et la couleur ne doivent pas être les seuls moyens de comprendre l’étape.
+- La passe en cours applique le filtre « Mois précédents » et simplifie les cartes Kanban. Un centre Fiabilité dédié reste à concevoir avec les sources de données et permissions confirmées avant agrégation.
+
 Les changements de code et leurs limites sont détaillés dans `docs/ui-ux/lots-13-15-audit.md`.
 
 ## Suivi d’exécution — lots 16 à 23

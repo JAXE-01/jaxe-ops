@@ -532,13 +532,15 @@ if ($deliverableType === 'Video') {
         ?>
         <section class="project-view-panel project-kanban" data-project-view-panel="kanban" aria-label="Contenus par étape" <?= $activeContentView !== 'kanban' ? 'hidden' : '' ?>>
             <?php foreach ($kanbanStages as $column => $cards): ?>
-                <section class="project-kanban-column"><h3><?= htmlspecialchars($column) ?><span><?= count($cards) ?></span></h3>
-                    <?php foreach ($cards as $card): $item = $card['deliverable']; $nextTask = $card['next_task']; ?>
-                        <article class="project-content-card"><a href="<?= htmlspecialchars(route_url('/calendrier/contenu/' . (int) $item['id'])) ?>"><strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong></a><?php if (($item['origine'] ?? '') === 'direct'): ?><span class="status-badge">Direct</span><?php endif; ?>
-                            <span><?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?><?= !empty($item['sous_type']) ? ' · ' . htmlspecialchars((string) $item['sous_type']) : '' ?> · <?= htmlspecialchars((string) ($item['date_prevue'] ?? 'Date à définir')) ?></span>
-                            <small>Statut contenu : <?= htmlspecialchars((string) ($item['statut'] ?? 'Planifié')) ?></small>
-                            <?php if ($nextTask): ?><small><?= (string) ($nextTask['statut'] ?? '') === 'Bloquee' ? 'Bloqué · ' : ((string) ($nextTask['statut'] ?? '') === 'Annulee' ? 'Correction demandée · ' : '') ?><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?> · <?= htmlspecialchars((string) ($nextTask['auteur_nom'] ?? 'Non assigné')) ?><?= !empty($nextTask['deadline']) ? ' · ' . htmlspecialchars((string) $nextTask['deadline']) : '' ?></small><?php else: ?><small>Workflow terminé</small><?php endif; ?>
-                        </article>
+                <?php $stageClass = ['À démarrer' => 'start', 'Brief / script' => 'brief', 'Production' => 'production', 'Validation' => 'validation', 'Livraison' => 'delivery', 'Publication' => 'publication', 'Corrections' => 'correction', 'Terminé' => 'done'][$column] ?? 'start'; ?>
+                <section class="project-kanban-column stage-<?= htmlspecialchars($stageClass) ?>"><h3><?= htmlspecialchars($column) ?><span><?= count($cards) ?></span></h3>
+                    <?php foreach ($cards as $card): $item = $card['deliverable']; $nextTask = $card['next_task']; $preview = null; foreach ((array) ($item['preview_files'] ?? []) as $previewFile) { if (($previewFile['kind'] ?? '') === 'image') { $preview = $previewFile; break; } } $cardUrl = $nextTask ? route_url('/calendrier/task/' . (int) $nextTask['id']) : route_url('/calendrier/contenu/' . (int) $item['id']); ?>
+                        <a class="project-content-card kanban-content-card" href="<?= htmlspecialchars($cardUrl) ?>" aria-label="Ouvrir <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'la fiche')) ?> pour <?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?>">
+                            <?php if ($preview): ?><span class="kanban-card-preview"><img src="<?= htmlspecialchars(upload_url((string) $preview['path'])) ?>" alt="" loading="lazy"></span><?php else: ?><span class="kanban-card-preview kanban-card-placeholder" aria-hidden="true">▧</span><?php endif; ?>
+                            <strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong>
+                            <span class="kanban-card-date"><?= htmlspecialchars(!empty($item['date_prevue']) ? date('d/m/Y', strtotime((string) $item['date_prevue'])) : 'Date à définir') ?></span>
+                            <?php if ($nextTask && (string) ($nextTask['statut'] ?? '') === 'Bloquee'): ?><span class="kanban-card-state">Bloquée · <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php elseif ($nextTask && (string) ($nextTask['statut'] ?? '') === 'Annulee'): ?><span class="kanban-card-state">Correction · <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php elseif ($nextTask): ?><span class="kanban-card-state"><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php else: ?><span class="kanban-card-state">Terminé</span><?php endif; ?>
+                        </a>
                     <?php endforeach; ?>
                     <?php if (!$cards): ?><p class="mini-text">Aucun contenu</p><?php endif; ?>
                 </section>

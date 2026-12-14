@@ -12,7 +12,7 @@ class MonTravailController extends Controller {
             && $this->can('projects.manage')
             && $this->can('calendar.view');
         $scope = $canTeamScope && (($_GET['scope'] ?? '') === 'team') ? 'team' : 'personal';
-        $buckets = ['today', 'overdue', 'upcoming', 'done', 'todo', 'corrections', 'approvals', 'blocked', 'unassigned'];
+        $buckets = ['today', 'overdue', 'upcoming', 'done', 'todo', 'corrections', 'approvals', 'blocked', 'unassigned', 'history'];
         $bucket = in_array((string) ($_GET['bucket'] ?? 'today'), $buckets, true)
             ? (string) ($_GET['bucket'] ?? 'today')
             : 'today';

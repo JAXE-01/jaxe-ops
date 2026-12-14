@@ -17,9 +17,10 @@ $bucketLabels = [
     'approvals' => 'Validations attendues',
     'blocked' => 'Bloquées',
     'unassigned' => 'À attribuer',
+    'history' => 'Mois précédents',
 ];
 $counts = $work['counts'] ?? [];
-$tabs = ['today', 'overdue', 'upcoming', 'done', 'corrections', 'approvals', 'blocked'];
+$tabs = ['today', 'overdue', 'upcoming', 'done', 'corrections', 'approvals', 'blocked', 'history'];
 if ($canTeamScope) $tabs[] = 'unassigned';
 $title = $bucketLabels[$bucket] ?? 'Aujourd’hui';
 $statusLabel = static function ($status) {
@@ -33,7 +34,7 @@ $statusLabel = static function ($status) {
     <div>
         <span class="eyebrow">VOTRE FILE DE TRAVAIL</span>
         <p>Retrouvez les actions, corrections et validations qui demandent votre attention.</p>
-        <p class="work-date-note">Les échéances suivent la date du jour. Le mois de travail ne change que les vues calendrier.</p>
+        <p class="work-date-note">La file courante privilégie le calendrier actif. Les tâches des mois précédents restent consultables dans « Mois précédents ».</p>
     </div>
     <a class="button secondary" href="<?= $h(route_url('/')) ?>">Accueil</a>
 </section>
