@@ -29,9 +29,28 @@ class UserController extends CrudController {
             $this->flash('error', 'Vous ne pouvez pas retirer votre propre acces.');
             $this->redirect('/user');
         }
-        $stmt = Database::getConnection()->prepare("UPDATE tenant_memberships SET status='Suspendu' WHERE tenant_id=:tenant AND user_id=:user AND status='Actif'");
+        $db = Database::getConnection();
+        $lookup = $db->prepare('SELECT status,membership_role FROM tenant_memberships WHERE tenant_id=:tenant AND user_id=:user');
+        $lookup->execute(['tenant' => TenantGuard::tenantId(), 'user' => $id]);
+        $memberships = $lookup->fetchAll(PDO::FETCH_ASSOC);
+        if (!$memberships) {
+            $this->flash('error', 'Cette personne n’a plus d’adhésion dans cette entreprise. Actualisez la liste.');
+            $this->redirect('/user');
+        }
+
+        $removable = array_filter($memberships, static function ($membership) {
+            return (string) ($membership['membership_role'] ?? '') !== 'Owner'
+                && in_array((string) ($membership['status'] ?? ''), ['Actif', 'Invite'], true);
+        });
+        if (!$removable) {
+            $hasOwner = (bool) array_filter($memberships, static fn($membership) => (string) ($membership['membership_role'] ?? '') === 'Owner');
+            $this->flash($hasOwner ? 'error' : 'info', $hasOwner ? 'Le propriétaire ne peut pas être retiré depuis la gestion des utilisateurs.' : 'L’accès de cette personne est déjà suspendu.');
+            $this->redirect('/user');
+        }
+
+        $stmt = $db->prepare("UPDATE tenant_memberships SET status='Suspendu' WHERE tenant_id=:tenant AND user_id=:user AND membership_role<>'Owner' AND status IN ('Actif','Invite')");
         $stmt->execute(['tenant' => TenantGuard::tenantId(), 'user' => $id]);
-        $this->flash($stmt->rowCount() ? 'success' : 'error', $stmt->rowCount() ? 'Acces retire de cette entreprise.' : 'Utilisateur introuvable dans cette entreprise.');
+        $this->flash($stmt->rowCount() ? 'success' : 'info', $stmt->rowCount() ? 'Accès retiré de cette entreprise. Le compte utilisateur reste conservé.' : 'L’accès de cette personne est déjà suspendu.');
         $this->redirect('/user');
     }
 
@@ -43,8 +62,8 @@ class UserController extends CrudController {
         $ids = array_values(array_filter($ids, static fn($id) => $id !== $current));
         if (!$ids) { $this->flash('error', 'Selectionnez au moins un autre utilisateur.'); $this->redirect('/user'); }
         $marks = implode(',', array_fill(0, count($ids), '?'));
-        $stmt = Database::getConnection()->prepare("UPDATE tenant_memberships SET status='Suspendu' WHERE tenant_id=? AND user_id IN ($marks) AND status='Actif'");
+        $stmt = Database::getConnection()->prepare("UPDATE tenant_memberships SET status='Suspendu' WHERE tenant_id=? AND user_id IN ($marks) AND membership_role<>'Owner' AND status IN ('Actif','Invite')");
         $stmt->execute(array_merge([TenantGuard::tenantId()], $ids));
-        $this->flash('success', $stmt->rowCount() . ' acces retire(s) de cette entreprise.');
+        $this->flash($stmt->rowCount() ? 'success' : 'info', $stmt->rowCount() . ' accès retiré(s) de cette entreprise. Les comptes utilisateurs sont conservés.');
         $this->redirect('/user');
     }}

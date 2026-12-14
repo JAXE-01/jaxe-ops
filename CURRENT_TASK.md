@@ -12,6 +12,7 @@ Auditer les formulaires de projet, le contenu direct, le répertoire client, les
 - Audit statique des lots 16 à 23 consigné dans `docs/ui-ux/lots-16-23-audit.md`.
 - Lot 16 : formulaire projet explicite sur les effets du forfait, des rôles et des validations. Toute modification structurelle ciblée sur un projet avec pipeline exige une confirmation côté serveur avant la synchronisation. Pas de changement des transitions ni des règles d’accès.
 - Lot 19 : l’écran Matrice ouvre maintenant sur la bibliothèque client, sans présélectionner la première matrice; Créer reste une action explicite et la matrice est facultative.
+- Utilisateurs : diagnostic du message « utilisateur introuvable »; la liste séparait mal statut du compte et statut d’adhésion. Affichage des deux états, retrait rendu idempotent pour les adhésions déjà suspendues, et protection du propriétaire.
 - Correction en cours : le vrai chevauchement vient du caractère sticky de l’en-tête global et de la barre d’étapes, qui recouvrent le premier panneau quand le navigateur conserve une position de défilement. Les deux sont remis dans le flux normal du document.
 
 - Lot 4 : recherche projet par nom de projet ou de client, en complément des filtres existants; navigation Vue d’ensemble / Stratégie / Contenus / Calendrier / Résultats depuis la fiche projet, avec liens filtrés par permission.
@@ -75,5 +76,6 @@ Poursuivre les lots 17 à 23 après validation des modèles de données et des d
 - `scripts/database_deploy.php` en mode dry-run : **NON ABOUTI**; `127.0.0.1` ne répond pas et le bootstrap PHP a averti d’un refus d’accès au dossier de session. Aucun `--apply` n’a été passé.
 - Aucune recette MySQL, test de publication ou suite de régression n’a été exécuté. Aucun envoi de publication réelle n’a été déclenché.
 - Lots 13 à 15 : lint PHP des modèles, contrôleurs, helper et vues modifiés : **PASS**; `git diff --check` : **PASS**; helper calendrier confirme les événements fixes et rappels mensuels de décembre 2026 : **PASS**. Migration et recettes MySQL/navigateur : **NON EXÉCUTÉES**, base locale indisponible.
+- Gestion utilisateurs : lint PHP contrôleur/modèle/registre/vue : **PASS**; `git diff --check` : **PASS**. La recette MySQL sur les adhésions réelles reste à faire.
 - Lots 16 à 23 : lint PHP des contrôleurs/vues concernés à exécuter avant livraison; aucune recette MySQL/browser réalisée pour cette tranche.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

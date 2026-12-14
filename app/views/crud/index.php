@@ -12,6 +12,9 @@ $crudRowCount = array_sum(array_map(static fn($group) => count((array) ($group['
 
 function crud_display_value(array $row, string $field, array $formFields, array $options) {
     $value = $row[$field] ?? '';
+    if ($field === 'membership_status') {
+        return ['Actif' => 'Accès actif', 'Invite' => 'Invitation en attente', 'Suspendu' => 'Accès suspendu'][(string) $value] ?? (string) $value;
+    }
     $fieldType = $formFields[$field]['type'] ?? null;
 
     if ($fieldType === 'relation') {
@@ -100,7 +103,7 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                 </select>
             </label>
             <label class="field toolbar-field">
-                <span>Statut</span>
+                    <span>Statut du compte</span>
                 <select name="statut">
                     <option value="">Tous</option>
                     <option value="Actif" <?= (($filters['statut'] ?? '') === 'Actif') ? 'selected' : '' ?>>Actif</option>
@@ -122,7 +125,7 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                 <select name="bulk_action" id="bulk-action-select">
                     <option value="set_status">Changer statut</option>
                     <option value="set_role">Changer role</option>
-                    <option value="delete">Supprimer</option>
+                    <option value="delete">Retirer les accès sélectionnés</option>
                 </select>
             </label>
             <label class="field toolbar-field" id="bulk-status-field">
@@ -185,7 +188,7 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                                 <th>Sel.</th>
                             <?php endif; ?>
                             <?php foreach ($listFields as $field): ?>
-                                <th><?= htmlspecialchars($formFields[$field]['label'] ?? strtoupper($field)) ?></th>
+                                <th><?= htmlspecialchars($formFields[$field]['label'] ?? (($isUserModule && $field === 'membership_status') ? 'Accès entreprise' : strtoupper($field))) ?></th>
                             <?php endforeach; ?>
                             <th>Actions</th>
                         </tr>
@@ -212,9 +215,19 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                                         <a class="icon-link" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/edit/' . $row[$module['primaryKey']])) ?>" aria-label="Modifier" title="Modifier">
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Zm11-13 4 4M13 6l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                         </a>
-                                        <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/delete/' . $row[$module['primaryKey']])) ?>" aria-label="Supprimer" title="Supprimer" onclick="return confirm('Supprimer cet element ?');">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                        </a>
+                                        <?php if ($isUserModule && in_array((string) ($row['membership_status'] ?? ''), ['Actif', 'Invite'], true) && (string) ($row['membership_role'] ?? '') !== 'Owner'): ?>
+                                            <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/delete/' . $row[$module['primaryKey']])) ?>" aria-label="Retirer l’accès à l’entreprise" title="Retirer l’accès" onclick="return confirm('Retirer l’accès à cette entreprise ? Le compte de cette personne ne sera pas supprimé.');">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                            </a>
+                                        <?php elseif ($isUserModule && (string) ($row['membership_role'] ?? '') === 'Owner'): ?>
+                                            <span class="mini-text" title="Le propriétaire ne peut pas être retiré depuis cette liste.">Propriétaire</span>
+                                        <?php elseif ($isUserModule): ?>
+                                            <span class="mini-text" title="Cet accès n’est pas actif.">Accès suspendu</span>
+                                        <?php else: ?>
+                                            <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/delete/' . $row[$module['primaryKey']])) ?>" aria-label="Supprimer" title="Supprimer" onclick="return confirm('Supprimer cet element ?');">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                            </a>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>

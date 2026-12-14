@@ -22,14 +22,14 @@ class ModuleRegistry {
                 'primaryKey' => 'id',
                 'titleField' => 'nom',
                 'hidden' => true,
-                'listFields' => ['id', 'nom', 'email', 'role', 'secondary_roles', 'statut'],
+                'listFields' => ['id', 'nom', 'email', 'role', 'secondary_roles', 'statut', 'membership_status'],
                 'formFields' => [
                     'nom' => ['label' => 'Nom', 'type' => 'text', 'required' => true],
                     'email' => ['label' => 'Email', 'type' => 'email', 'required' => true],
                     'password' => ['label' => 'Mot de passe', 'type' => 'password', 'required' => true],
                     'role' => ['label' => 'Role', 'type' => 'select', 'options' => self::roleOptions()],
                     'secondary_roles' => ['label' => 'Roles secondaires', 'type' => 'multiselect', 'options' => self::roleOptions()],
-                    'statut' => ['label' => 'Statut', 'type' => 'select', 'options' => ['Actif' => 'Actif', 'Inactif' => 'Inactif']]
+                    'statut' => ['label' => 'Statut du compte', 'type' => 'select', 'options' => ['Actif' => 'Actif', 'Inactif' => 'Inactif']]
                 ]
             ],
             'client' => [
