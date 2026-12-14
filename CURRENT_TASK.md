@@ -12,7 +12,7 @@ Auditer les formulaires de projet, le contenu direct, le répertoire client, les
 - Audit statique des lots 16 à 23 consigné dans `docs/ui-ux/lots-16-23-audit.md`.
 - Lot 16 : formulaire projet explicite sur les effets du forfait, des rôles et des validations. Toute modification structurelle ciblée sur un projet avec pipeline exige une confirmation côté serveur avant la synchronisation. Pas de changement des transitions ni des règles d’accès.
 - Lot 19 : l’écran Matrice ouvre maintenant sur la bibliothèque client, sans présélectionner la première matrice; Créer reste une action explicite et la matrice est facultative.
-- Utilisateurs : la liste sépare le statut du compte et celui de l’adhésion. Un accès actif peut être suspendu; une adhésion déjà suspendue dispose maintenant d’une action de suppression qui ne supprime que la ligne `tenant_memberships`. Le compte global et les données/mappings Dolibarr sont conservés. Le propriétaire reste protégé.
+- Utilisateurs : le statut du compte global reste visible, mais la colonne redondante de statut d’adhésion est retirée. Une adhésion suspendue affiche l’état et propose Réactiver (seulement si le compte global est actif) ou Supprimer l’adhésion. La réactivation n’agit que sur `tenant_memberships`; la suppression ne touche ni le compte global ni les données/mappings Dolibarr. Le propriétaire reste protégé.
 - Correction en cours : le vrai chevauchement vient du caractère sticky de l’en-tête global et de la barre d’étapes, qui recouvrent le premier panneau quand le navigateur conserve une position de défilement. Les deux sont remis dans le flux normal du document.
 
 - Lot 4 : recherche projet par nom de projet ou de client, en complément des filtres existants; navigation Vue d’ensemble / Stratégie / Contenus / Calendrier / Résultats depuis la fiche projet, avec liens filtrés par permission.
@@ -62,7 +62,7 @@ Les modes Liste, Kanban et Galerie sont ajoutés au calendrier projet et partage
 
 ## Prochaine étape
 
-Recetter sur MySQL l’action de suppression d’une adhésion suspendue et vérifier qu’elle n’altère ni `users` ni les mappings Dolibarr. Poursuivre ensuite les lots 17 à 23 après validation des modèles de données et dépendances dans `docs/ui-ux/lots-16-23-audit.md`. Pour les connecteurs sociaux, utiliser des transports simulés. Aucun envoi social réel pendant les recettes.
+Recetter sur MySQL la réactivation/suppression d’une adhésion suspendue, y compris compte global inactif, accès propriétaire et mappings Dolibarr. Poursuivre ensuite les lots 17 à 23 après validation des modèles de données et dépendances dans `docs/ui-ux/lots-16-23-audit.md`. Pour les connecteurs sociaux, utiliser des transports simulés. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 

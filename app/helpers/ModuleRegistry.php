@@ -22,7 +22,7 @@ class ModuleRegistry {
                 'primaryKey' => 'id',
                 'titleField' => 'nom',
                 'hidden' => true,
-                'listFields' => ['id', 'nom', 'email', 'role', 'secondary_roles', 'statut', 'membership_status'],
+                'listFields' => ['id', 'nom', 'email', 'role', 'secondary_roles', 'statut'],
                 'formFields' => [
                     'nom' => ['label' => 'Nom', 'type' => 'text', 'required' => true],
                     'email' => ['label' => 'Email', 'type' => 'email', 'required' => true],

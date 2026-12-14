@@ -66,6 +66,26 @@ class UserController extends CrudController {
         $this->redirect('/user');
     }
 
+    public function reactivate($id) {
+        $this->requireModulePermission('manage');
+        $id = (int) $id;
+        $db = Database::getConnection();
+        $stmt = $db->prepare("UPDATE tenant_memberships tm JOIN users u ON u.id=tm.user_id SET tm.status=CASE WHEN tm.joined_at IS NULL THEN 'Invite' ELSE 'Actif' END WHERE tm.tenant_id=:tenant AND tm.user_id=:user AND tm.membership_role<>'Owner' AND tm.status='Suspendu' AND u.statut='Actif'");
+        $stmt->execute(['tenant' => TenantGuard::tenantId(), 'user' => $id]);
+        if ($stmt->rowCount()) {
+            $this->flash('success', 'Accès réactivé dans cette entreprise. Le compte utilisateur était déjà actif.');
+        } else {
+            $account = $db->prepare('SELECT u.statut, tm.status, tm.membership_role FROM users u JOIN tenant_memberships tm ON tm.user_id=u.id WHERE tm.tenant_id=:tenant AND tm.user_id=:user LIMIT 1');
+            $account->execute(['tenant' => TenantGuard::tenantId(), 'user' => $id]);
+            $record = $account->fetch(PDO::FETCH_ASSOC);
+            $message = !$record ? 'Cette adhésion est introuvable dans cette entreprise.'
+                : (($record['statut'] ?? '') !== 'Actif' ? 'Activez d’abord le compte utilisateur avant de rétablir son accès à l’entreprise.'
+                    : ((string) ($record['membership_role'] ?? '') === 'Owner' ? 'Le propriétaire ne peut pas être modifié depuis cette liste.' : 'Cet accès n’est pas suspendu. Actualisez la liste.'));
+            $this->flash('info', $message);
+        }
+        $this->redirect('/user');
+    }
+
     public function bulk() {
         if ((string) ($_POST['bulk_action'] ?? '') !== 'delete') { parent::bulk(); return; }
         $this->requireModulePermission('manage');

@@ -222,6 +222,12 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                                         <?php elseif ($isUserModule && (string) ($row['membership_role'] ?? '') === 'Owner'): ?>
                                             <span class="mini-text" title="Le propriétaire ne peut pas être retiré depuis cette liste.">Propriétaire</span>
                                         <?php elseif ($isUserModule): ?>
+                                            <span class="mini-text" title="Le compte est conservé, mais son accès à cette entreprise est suspendu.">Accès suspendu</span>
+                                            <form method="post" action="<?= htmlspecialchars(route_url('/user/reactivate/' . $row[$module['primaryKey']])) ?>" class="icon-action-form">
+                                                <button class="icon-link" type="submit" aria-label="Réactiver l’accès à l’entreprise" title="Réactiver l’accès" <?= (string) ($row['statut'] ?? '') !== 'Actif' ? 'disabled' : '' ?>>
+                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.4-2L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.4 2L4 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                                </button>
+                                            </form>
                                             <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/' . $module['route'] . '/delete/' . $row[$module['primaryKey']])) ?>" aria-label="Supprimer l’adhésion à l’entreprise" title="Supprimer l’adhésion" onclick="return confirm('Supprimer définitivement cette adhésion à l’entreprise ? Le compte utilisateur et ses données Dolibarr seront conservés.');">
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                             </a>

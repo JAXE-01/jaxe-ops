@@ -1302,6 +1302,11 @@ td {
     gap: 8px;
 }
 
+.icon-action-form {
+    display: inline-flex;
+    margin: 0;
+}
+
 .icon-link {
     width: 34px;
     height: 34px;
@@ -1330,6 +1335,11 @@ td {
 
 .icon-link.danger {
     color: var(--danger);
+}
+
+.icon-link:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .link {

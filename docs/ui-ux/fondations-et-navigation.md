@@ -69,6 +69,7 @@ La cascade des feuilles est volontaire : `style.css` pose les tokens et composan
 | Composant | Variantes existantes | États à conserver | Règle clavier / lecteur d’écran |
 |---|---|---|---|
 | Bouton / lien d’action | `.button`, `.button.secondary`, `.button.primary`, `.button-small`; lien ou bouton selon navigation/action | Survol, focus visible, désactivé, chargement | `<a>` pour naviguer; `<button>` pour agir. Le focus reste visible même sur un panneau ou une barre fixe. |
+| Actions compactes | `.icon-actions`, `.icon-link`, `.icon-action-form` | Survol, focus visible, désactivé, action destructive confirmée | Les icônes portent un `aria-label` et un `title`; une écriture utilise un formulaire POST protégé CSRF, même depuis une ligne de tableau. |
 | Panneau et introduction | `.panel`, `.page-intro-card`, variantes `tone-info`, `tone-danger`, panneau compact | Normal, survol si interactif, formulaire modifié, contenu masqué | Un panneau statique reste une région; ne pas rendre tout le panneau cliquable s’il contient plusieurs actions. |
 | Indicateur | `.stat-card`, `.stat-card.emphasis`, `.warning-card` | Valeur nulle, valeur positive, risque | Si l’indicateur ouvre une liste, le composant entier est un lien avec libellé précis, focus et destination filtrée cohérente. |
 | Champ | `.field`, `.field-help`, `.field-error`, case à cocher et contrôles natifs | Requis, invalide, désactivé, envoi, sauvegardé | Libellé visible associé; erreur liée au champ; Tab et les touches natives conservent leur comportement. |
