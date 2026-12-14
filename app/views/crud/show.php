@@ -75,6 +75,7 @@ function crud_decode_files($value) {
         <?php foreach (($module['detailFields'] ?? array_keys($module['formFields'])) as $field): ?>
             <?php $meta = $module['formFields'][$field] ?? null; ?>
             <?php if ($meta === null || ($meta['type'] ?? null) === 'password') { continue; } ?>
+            <?php if (($module['route'] ?? '') === 'client' && $field === 'entreprise' && ($record['type_client'] ?? 'Entreprise') === 'Personne') { continue; } ?>
             <?php if (($meta['type'] ?? null) === 'password') { continue; } ?>
             <article class="detail-card">
                 <span class="detail-label"><?= htmlspecialchars($meta['label']) ?></span>
@@ -135,5 +136,39 @@ function crud_decode_files($value) {
             </tbody>
         </table>
     </div>
+</section>
+<?php endif; ?>
+
+<?php if (($module['route'] ?? '') === 'client'): ?>
+<section class="panel client-directory-panel">
+    <div class="panel-head"><div><h2>Contacts</h2><p class="panel-subtitle">Les personnes sont distinctes de la fiche entreprise. Les autorisations de contact restent propres à chaque canal.</p></div></div>
+    <?php if (!empty($clientContacts)): ?><div class="table-wrap compact-table"><table><thead><tr><th>Contact</th><th>Fonction</th><th>Coordonnées</th><th>Canaux autorisés</th></tr></thead><tbody>
+        <?php foreach ($clientContacts as $contact): ?><tr><td><strong><?= htmlspecialchars($contact['nom']) ?></strong><?= !empty($contact['is_primary']) ? ' · Principal' : '' ?></td><td><?= htmlspecialchars($contact['fonction'] ?: '—') ?></td><td><?= htmlspecialchars($contact['email'] ?: '—') ?><br><small><?= htmlspecialchars($contact['telephone'] ?: '—') ?></small></td><td><?php $allowedChannels=[]; foreach (['email'=>'E-mail','sms'=>'SMS','whatsapp'=>'WhatsApp'] as $key=>$label) if (($contact['consent_'.$key] ?? '') === 'Accorde') $allowedChannels[]=$label; ?><?= htmlspecialchars($allowedChannels ? implode(', ', $allowedChannels) : 'Aucun consentement enregistré') ?></td></tr><?php endforeach; ?>
+    </tbody></table></div><?php else: ?><p class="empty-state">Aucun contact distinct n’est enregistré.</p><?php endif; ?>
+    <?php if (!empty($canManageClientDirectory)): ?><details class="client-inline-editor"><summary>Ajouter un contact</summary><form method="post" action="<?= htmlspecialchars(route_url('/client/save-contact/' . (int) $record['id'])) ?>" class="form-grid two-columns">
+        <label class="field"><span>Nom complet</span><input name="nom" required maxlength="150"></label><label class="field"><span>Fonction</span><input name="fonction" maxlength="120"></label>
+        <label class="field"><span>E-mail</span><input type="email" name="email" maxlength="190"></label><label class="field"><span>Téléphone</span><input name="telephone" maxlength="40"></label>
+        <label class="field"><span>Consentement e-mail</span><select name="consent_email"><option>Inconnu</option><option>Accorde</option><option>Refuse</option><option>Retire</option></select></label>
+        <label class="field"><span>Consentement SMS</span><select name="consent_sms"><option>Inconnu</option><option>Accorde</option><option>Refuse</option><option>Retire</option></select></label>
+        <label class="field"><span>Consentement WhatsApp</span><select name="consent_whatsapp"><option>Inconnu</option><option>Accorde</option><option>Refuse</option><option>Retire</option></select></label>
+        <label class="field"><span>Source ou preuve du consentement</span><input name="consent_source" maxlength="255" placeholder="Date, formulaire, échange ou référence"></label>
+        <label class="field field-wide"><span>Notes</span><textarea name="notes" rows="3"></textarea></label><label class="field"><input type="checkbox" name="is_primary" value="1"> Définir comme contact principal</label>
+        <div class="form-actions"><button class="button primary" type="submit">Enregistrer le contact</button></div>
+    </form></details><?php endif; ?>
+</section>
+
+<section class="panel client-directory-panel">
+    <div class="panel-head"><div><h2>Documents du client</h2><p class="panel-subtitle">Documents internes accessibles aux membres autorisés du tenant; ils ne sont pas exposés aux liens publics.</p></div></div>
+    <?php if (!empty($clientDocuments)): ?><div class="table-wrap compact-table"><table><thead><tr><th>Document</th><th>Catégorie</th><th>Ajouté le</th><th>Fichier</th></tr></thead><tbody>
+        <?php foreach ($clientDocuments as $document): ?><tr><td><strong><?= htmlspecialchars($document['title']) ?></strong></td><td><?= htmlspecialchars($document['category']) ?></td><td><?= htmlspecialchars(substr((string) $document['created_at'], 0, 10)) ?></td><td><a class="file-link" href="<?= htmlspecialchars(route_url('/asset/client-document') . '?id=' . (int) $document['id']) ?>"><?= htmlspecialchars($document['original_name']) ?></a></td></tr><?php endforeach; ?>
+    </tbody></table></div><?php elseif (empty($legacyClientDocuments)): ?><p class="empty-state">Aucun document n’est associé à ce client.</p><?php endif; ?>
+    <?php if (!empty($legacyClientDocuments)): ?><h3>Documents déjà déposés</h3><div class="table-wrap compact-table"><table><thead><tr><th>Document</th><th>Catégorie</th><th>Date du document</th><th>Fichier</th></tr></thead><tbody>
+        <?php foreach ($legacyClientDocuments as $document): ?><tr><td><strong><?= htmlspecialchars($document['titre']) ?></strong></td><td><?= htmlspecialchars($document['categorie'] ?: 'Autre') ?></td><td><?= htmlspecialchars($document['date_document'] ?: '—') ?></td><td><a class="file-link" href="<?= htmlspecialchars(route_url('/asset/download') . '?path=' . urlencode((string) $document['fichier_path']) . '&name=' . urlencode((string) $document['fichier_nom'])) ?>"><?= htmlspecialchars($document['fichier_nom']) ?></a></td></tr><?php endforeach; ?>
+    </tbody></table></div><?php endif; ?>
+    <?php if (!empty($canManageClientDirectory)): ?><details class="client-inline-editor"><summary>Ajouter un document</summary><form method="post" enctype="multipart/form-data" action="<?= htmlspecialchars(route_url('/client/upload-document/' . (int) $record['id'])) ?>" class="form-grid two-columns">
+        <label class="field"><span>Nom du document</span><input name="title" maxlength="190"></label><label class="field"><span>Catégorie</span><select name="category"><?php foreach (['Contrat','Identité','Brief','Stratégie','Facturation','Autre'] as $category): ?><option><?= htmlspecialchars($category) ?></option><?php endforeach; ?></select></label>
+        <label class="field field-wide"><span>Fichier</span><input type="file" name="client_document" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.zip" required><small class="field-help">PDF, Office, image, TXT ou ZIP · 25 Mo maximum.</small></label>
+        <div class="form-actions"><button class="button primary" type="submit">Déposer le document</button></div>
+    </form></details><?php endif; ?>
 </section>
 <?php endif; ?>

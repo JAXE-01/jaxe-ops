@@ -2,6 +2,8 @@ config/instance.php
 config/instance.secrets.php
 /public/uploads/*
 !/public/uploads/.gitkeep
+!/public/uploads/documentation/
+!/public/uploads/documentation/.htaccess
 /storage/backups/*.sql
 .env
 .env.*

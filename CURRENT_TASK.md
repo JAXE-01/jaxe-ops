@@ -1,10 +1,10 @@
 # Tâche actuelle
 
-Exécution des lots UX 16 et 17 sur `codex/strax-v3.0-refonte-ux` : garde-fou d’édition projet et ajout direct de contenus déjà produits au calendrier.
+Exécution des lots UX 18 et 19 sur `codex/strax-v3.0-refonte-ux` : répertoire Personne/Entreprise, contacts et documents client; historique complet des matrices et idées.
 
 ## Objectif
 
-Sécuriser les changements de configuration de projet et permettre d’ajouter au calendrier un visuel ou une vidéo déjà produits, sans brief préalable, tout en respectant le pipeline et les validations configurées.
+Structurer l’identité client sans casser les données historiques, fournir les relations contact/document contrôlées, et tracer les évolutions et usages des idées de matrice sans réécrire les contenus synchronisés.
 
 ## Travail réalisé
 
@@ -13,6 +13,8 @@ Sécuriser les changements de configuration de projet et permettre d’ajouter a
 - Lot 16 : formulaire projet explicite sur les effets du forfait, des rôles et des validations. Toute modification structurelle ciblée sur un projet avec pipeline exige une confirmation côté serveur avant la synchronisation. Pas de changement des transitions ni des règles d’accès.
 - Ajustement Lot 16 : la confirmation serveur et la synchronisation du calendrier ne se déclenchent que si les dates, le type, les quotas ou la cadence changent effectivement. Les révisions de cadence inchangées sont ignorées; l’interface n’affiche leurs confirmations que lorsqu’une règle de rythme est modifiée. Un changement de rôle ne resynchronise pas les dates : seules les tâches héritant encore de l’ancienne assignation sont réaffectées, sans modifier leur date ou leur statut.
 - Mode projet après production : ajout de `mode_livraison` (publication ou livraison de fichiers). Les projets fichiers terminent chaque livrable par une tâche Livraison avec pièce jointe, et l’état final devient `Livre`; la bascule remplace uniquement les étapes finales et conserve les dates. La liste Projets filtre Actif/Suspendu/Tous et s’ouvre sur Actif.
+- Lot 18 : migration de `type_client`, contacts avec consentement explicite par canal et documents liés. Le formulaire client distingue les personnes des entreprises; la fiche liste contacts/documents. Les fichiers sont stockés sous `storage` hors webroot et téléchargés par un endpoint vérifiant permission, tenant et grant. Les coordonnées historiques restent en place et ne sont pas automatiquement attribuées à un contact.
+- Lot 19 : `projet_id` et mois deviennent facultatifs pour les idées; les retraits passent par l’état Écartée. Le journal `matrix_history_events` garde les snapshots des changements, validations, retraits et synchronisations, et les compositions conservent les références matrice/idée. L’historique récent s’affiche sur l’espace Matrice.
 - Lot 19 : l’écran Matrice ouvre maintenant sur la bibliothèque client, sans présélectionner la première matrice; Créer reste une action explicite et la matrice est facultative.
 - Utilisateurs : le statut du compte global reste visible, mais la colonne redondante de statut d’adhésion est retirée. Une adhésion suspendue affiche l’état et propose Réactiver (seulement si le compte global est actif) ou Supprimer l’adhésion. La réactivation n’agit que sur `tenant_memberships`; la suppression ne touche ni le compte global ni les données/mappings Dolibarr. Le propriétaire reste protégé.
 - Correction en cours : le vrai chevauchement vient du caractère sticky de l’en-tête global et de la barre d’étapes, qui recouvrent le premier panneau quand le navigateur conserve une position de défilement. Les deux sont remis dans le flux normal du document.
@@ -50,7 +52,7 @@ Sécuriser les changements de configuration de projet et permettre d’ajouter a
 
 ## État actuel
 
-Les lots 11 à 15 sont poussés. Les lots 16 à 23 sont en cours; le garde-fou d’édition projet, l’ajustement du déclenchement de synchronisation et l’accueil bibliothèque du Lot 19 sont codés localement avec leur audit. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS, application de migration ou modification de données n’a été effectué.
+Les lots 11 à 17 sont poussés. Les changements des lots 18–19 sont locaux et lintés, mais non vérifiés en base ni navigateur. La migration `20261214_003_client_directory_matrix_history.sql` est en attente; les lots 16–23 continuent. Le lancement de `mysqld.exe` échoue car le compte d’exécution n’a pas les droits d’écriture sur `C:\xampp\mysql\data\ibdata1` et `aria_log_control`; le port 3306 reste fermé. Aucun changement de permission NTFS ni application de migration n’a été effectué.
 
 La base MySQL locale est inaccessible en écriture au processus MariaDB; l’erreur d’origine par profil ne peut pas être entièrement validée. Les écrans couvrent désormais les cas attendus sans organisation et rôle insuffisant, sous réserve de recette MySQL.
 
@@ -66,7 +68,7 @@ Lots 16–17 : l’édition projet demande une confirmation uniquement pour les 
 
 ## Prochaine étape
 
-Rétablir MySQL de recette, appliquer la migration approuvée, puis recetter les cas du lot 16 et la création directe du lot 17 (fichiers, validations, quotas et révisions de cadence). Ensuite intégrer la création directe au modèle Excel/CSV. Poursuivre les lots 18 à 23 après validation des modèles dans `docs/ui-ux/lots-16-23-audit.md`. Aucun envoi social réel pendant les recettes.
+Rétablir MySQL de recette; examiner et appliquer les migrations 16–19 dans l’ordre, puis recetter création personne/entreprise, permissions de document, contact principal, consentements, historique et snapshots après archivage/synchronisation. Compléter ensuite l’édition/archivage contact/document et les imports selon le catalogue du lot 23. Aucun envoi social réel pendant les recettes.
 
 ## Tests et vérifications
 
@@ -85,4 +87,5 @@ Rétablir MySQL de recette, appliquer la migration approuvée, puis recetter les
 - Lots 16–17 : lint PHP des contrôleurs, services workflow, modèle calendrier, helper cadence et vue calendrier : **PASS**; `git diff --check` : **PASS**. Recette MySQL/navigateur non exécutée, MySQL local indisponible. Migration `20261214_001_direct_deliverables.sql` en attente; import Excel/CSV des contenus directs non implémenté.
 - Correctif d’édition projet : lint PHP des contrôleurs, modèles, helper et vues concernés : **PASS**; `node --check` des scripts cadence/confirmation : **PASS**; `git diff --check` : **PASS**. Recette MySQL et contrôle navigateur non exécutés, car MySQL local reste indisponible.
 - Mode de livraison projet et filtre de statut : lint PHP sur pipeline, modèles, contrôleurs, scopes, vues et registre : **PASS**; `git diff --check` : **PASS**. Les migrations et la recette MySQL/browser restent à faire, base locale toujours indisponible.
+- Lots 18–19 : `php -l` des contrôleurs client/actifs/matrice, helper historique et vues touchées : **PASS**; `git diff --check` : **PASS**. Migration et recette MySQL/navigateur non exécutées, base locale indisponible.
 - Fiche contenu / Compte : la capture utilisateur confirme le chevauchement. Contrôle visuel via navigateur non abouti (outil de navigation expiré); correction CSS à recetter manuellement après rechargement.

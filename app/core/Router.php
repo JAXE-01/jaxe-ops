@@ -45,7 +45,7 @@ class Router {
     }
 
     private function isDestructiveMethod($method) {
-        return in_array((string) $method, ['delete', 'reactivate', 'deleteSocialAccount', 'revokePublicValidationLink', 'purge', 'logout'], true);
+        return in_array((string) $method, ['delete', 'reactivate', 'deleteSocialAccount', 'saveContact', 'uploadDocument', 'revokePublicValidationLink', 'purge', 'logout'], true);
     }
 
     private function resolveControllerName($segment) {

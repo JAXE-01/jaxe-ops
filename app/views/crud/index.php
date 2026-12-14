@@ -8,9 +8,13 @@ $showClientPicker = $showClientPicker ?? false;
 $requiresClientSelection = $requiresClientSelection ?? false;
 $isUserModule = ($module['route'] ?? '') === 'user';
 $isProjectModule = ($module['route'] ?? '') === 'projet';
+$isClientModule = ($module['route'] ?? '') === 'client';
 $crudRowCount = array_sum(array_map(static fn($group) => count((array) ($group['rows'] ?? [])), $groups));
 
 function crud_display_value(array $row, string $field, array $formFields, array $options) {
+    if (($row['_module_route'] ?? '') === 'client' && $field === 'nom') {
+        return (string) (($row['type_client'] ?? 'Entreprise') === 'Entreprise' && trim((string) ($row['entreprise'] ?? '')) !== '' ? $row['entreprise'] : ($row['nom'] ?? ''));
+    }
     $value = $row[$field] ?? '';
     if ($field === 'membership_status') {
         return ['Actif' => 'Accès actif', 'Invite' => 'Invitation en attente', 'Suspendu' => 'Accès suspendu'][(string) $value] ?? (string) $value;
@@ -213,9 +217,21 @@ function crud_display_value(array $row, string $field, array $formFields, array 
                                     </td>
                                 <?php endif; ?>
                                 <?php foreach ($listFields as $field): ?>
-                                    <?php $displayValue = crud_display_value($row, $field, $formFields, $options); ?>
+                                    <?php if ($isClientModule) $row['_module_route'] = 'client'; $displayValue = crud_display_value($row, $field, $formFields, $options); ?>
                                     <td>
-                                        <span class="cell-content"><?= nl2br(htmlspecialchars($displayValue)) ?></span>
+                                        <?php if ($isClientModule && $field === 'nom'): ?>
+                                            <?php $logoFiles = json_decode((string) ($row['logo'] ?? ''), true); $logoFile = is_array($logoFiles) ? ($logoFiles[0] ?? null) : null; ?>
+                                            <span class="entity-identity">
+                                                <?php if ($logoFile && !empty($logoFile['path'])): ?>
+                                                    <img class="client-logo-preview" src="<?= htmlspecialchars(upload_url($logoFile['path'])) ?>" alt="Logo <?= htmlspecialchars($displayValue) ?>">
+                                                <?php else: ?>
+                                                    <span class="entity-avatar" aria-hidden="true"><?= ($row['type_client'] ?? 'Entreprise') === 'Personne' ? '♙' : '▣' ?></span>
+                                                <?php endif; ?>
+                                                <strong class="cell-content"><?= htmlspecialchars($displayValue) ?></strong>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="cell-content"><?= nl2br(htmlspecialchars($displayValue)) ?></span>
+                                        <?php endif; ?>
                                     </td>
                                 <?php endforeach; ?>
                                 <td class="actions-cell">

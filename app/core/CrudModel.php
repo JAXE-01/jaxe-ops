@@ -298,7 +298,7 @@ class CrudModel extends Model {
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         $rows = TenantGuard::filterRows($module['table'], $rows);
         $options = [];
-        foreach ($rows as $row) { $options[$row[$module['primaryKey']]] = $row[$labelField]; }
+        foreach ($rows as $row) { $options[$row[$module['primaryKey']]] = $this->resolveModuleLabel($moduleKey, $row, $labelField); }
         return $options;
     }
 
@@ -373,10 +373,9 @@ class CrudModel extends Model {
 
             if ($index === $lastIndex) {
                 $module = ModuleRegistry::get($moduleKey);
-                $titleField = $module['titleField'] ?? $module['primaryKey'];
                 return [
                     'id' => $relatedRow[$module['primaryKey']] ?? $relatedId,
-                    'label' => (string) ($relatedRow[$titleField] ?? 'Sans client')
+                    'label' => $this->resolveModuleLabel($moduleKey, $relatedRow, $module['titleField'] ?? $module['primaryKey'])
                 ];
             }
 
@@ -384,6 +383,14 @@ class CrudModel extends Model {
         }
 
         return ['id' => null, 'label' => 'Sans client'];
+    }
+
+    private function resolveModuleLabel(string $moduleKey, array $row, string $fallbackField): string {
+        if ($moduleKey === 'client' && ($row['type_client'] ?? 'Entreprise') === 'Entreprise' && trim((string) ($row['entreprise'] ?? '')) !== '') {
+            return trim((string) $row['entreprise']);
+        }
+        $value = $row[$fallbackField] ?? null;
+        return is_scalar($value) && trim((string) $value) !== '' ? (string) $value : 'Sans nom';
     }
 
     private function getRelatedRecord($moduleKey, $id) {
