@@ -267,9 +267,12 @@ class ReportingMetricModel extends Model {
         $sql = 'SELECT rm.*, c.nom AS campagne_nom, sp.master_caption AS publication_caption,
             '.ReportPresentation::typeSql().' AS content_type,
             COALESCE(ct.sujet, sp.master_title, "Publication non rattachee") AS publication_titre,
+            ct.objectif_publication AS content_objective,
             '.$this->publicationDateSql().' AS date_publication,
+            (SELECT timeline_target.published_at FROM social_publication_targets timeline_target WHERE timeline_target.id=rm.social_target_id) AS published_at,
+            COALESCE((SELECT timeline_connection.client_id FROM social_publication_targets timeline_target JOIN social_connections timeline_connection ON timeline_connection.id=timeline_target.connection_id WHERE timeline_target.id=rm.social_target_id),c.client_id,report_project.client_id,sp.client_id) AS analysis_client_id,
             COALESCE(NULLIF(rm.url_publication,""),(SELECT link_target.external_post_url FROM social_publication_targets link_target WHERE link_target.id=rm.social_target_id)) AS url_publication,
-            (SELECT scl.entreprise FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id JOIN clients scl ON scl.id=sc.client_id WHERE spt.id=rm.social_target_id) AS client_nom,
+            (SELECT scl.entreprise FROM clients scl WHERE scl.id=COALESCE((SELECT timeline_connection.client_id FROM social_publication_targets timeline_target JOIN social_connections timeline_connection ON timeline_connection.id=timeline_target.connection_id WHERE timeline_target.id=rm.social_target_id),c.client_id,report_project.client_id,sp.client_id)) AS client_nom,
             (SELECT sc.account_label FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id WHERE spt.id=rm.social_target_id) AS page_nom,
             (SELECT sc.provider FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id WHERE spt.id=rm.social_target_id) AS account_provider,
             (SELECT JSON_UNQUOTE(JSON_EXTRACT(sc.metadata_json,"$.profile_image_url")) FROM social_publication_targets spt JOIN social_connections sc ON sc.id=spt.connection_id WHERE spt.id=rm.social_target_id) AS profile_image_url,
@@ -277,6 +280,7 @@ class ReportingMetricModel extends Model {
                 '.(($filters['date_basis'] ?? 'publication') === 'collection' ? 'DATE_FORMAT(DATE(rm.date_collecte), "%Y-%m")' : 'DATE_FORMAT('.$this->publicationDateSql().', "%Y-%m")').' AS periode_analysee
             FROM reporting_metrics rm
             LEFT JOIN campagnes c ON c.id = rm.campagne_id
+            LEFT JOIN projets report_project ON report_project.id = rm.project_id
             LEFT JOIN contenus ct ON ct.id = rm.contenu_id
             LEFT JOIN social_publications sp ON sp.id = rm.social_publication_id
             ' . $where . '
@@ -686,13 +690,139 @@ class ReportingMetricModel extends Model {
         ];
     }
 
+    public function getClientPublicationPatterns(array $filters, string $metric, int $windowDays): array {
+        $clientId = (int) ($filters['client_id'] ?? 0);
+        if ($clientId <= 0) return ['available'=>false,'sample_publications'=>0,'groups'=>[]];
+        $analysisFilters = $filters;
+        $analysisFilters['date_basis'] = 'publication';
+        $rows = $this->getEnrichedMetrics($analysisFilters, 5000);
+        $cohort = $this->buildPublicationCohort($rows, $windowDays);
+        $dimensions = ['format_network','weekday_network','daypart_network','month_network','objective_network'];
+        $groups = [];
+        foreach ($dimensions as $dimension) $groups[$dimension] = $this->summarizePatternDimension($cohort, $dimension, $metric, false, 3)['groups'];
+        return ['available'=>true,'sample_publications'=>count($cohort),'window_days'=>$windowDays,'metric'=>$metric,'groups'=>$groups,
+            'note'=>'Chaque publication est comparée au relevé le plus proche de J+'. $windowDays .' (tolérance ±1 jour). Les groupes affichés comptent au moins 3 publications. Analyse calculée sur les 5 000 relevés les plus récents du périmètre filtré.'];
+    }
+
+    public function getCrossClientPublicationPatterns(array $filters, string $metric, int $windowDays): array {
+        $analysisFilters = array_intersect_key($filters, array_flip(['plateforme','source','content_type','from','to']));
+        $analysisFilters['date_basis'] = 'publication';
+        $rows = $this->getEnrichedMetrics($analysisFilters, 5000);
+        $cohort = $this->buildPublicationCohort($rows, $windowDays);
+        $dimensions = ['format_network','weekday_network','daypart_network','month_network'];
+        $groups = [];
+        $suppressedGroupCount = 0;
+        foreach ($dimensions as $dimension) {
+            $summary = $this->summarizePatternDimension($cohort, $dimension, $metric, true, 10);
+            $groups[$dimension] = $summary['groups'];
+            $suppressedGroupCount += $summary['suppressed'];
+        }
+        $clientIds = array_values(array_unique(array_filter(array_map(static function ($row) { return (int) ($row['analysis_client_id'] ?? 0); }, $cohort))));
+        $eligible = count($clientIds) >= 3 && count($cohort) >= 10;
+        return ['available'=>$eligible,'sample_publications'=>count($cohort),'sample_clients'=>count($clientIds),
+            'window_days'=>$windowDays,'metric'=>$metric,'groups'=>$eligible ? $groups : array_fill_keys($dimensions, []),
+            'suppressed_groups'=>$eligible ? $suppressedGroupCount : 0,
+            'minimum_publications'=>10,'minimum_clients'=>3,
+            'note'=>$eligible ? 'Résultats anonymisés. Un groupe est affiché seulement avec au moins 10 publications issues de 3 clients. Les catégories plus petites sont masquées. Analyse calculée sur les 5 000 relevés les plus récents du périmètre filtré.' : 'Le panel anonymisé apparaît lorsque le périmètre contient au moins 10 publications comparables provenant de 3 clients.'];
+    }
+
+    private function buildPublicationCohort(array $rows, int $windowDays): array {
+        $windowDays = in_array($windowDays,[7,30],true) ? $windowDays : 7;
+        $grouped = [];
+        foreach ($rows as $row) {
+            $publicationDate = substr((string) ($row['date_publication'] ?? ''),0,10);
+            $collectionDate = substr((string) ($row['date_collecte'] ?? ''),0,10);
+            if ($publicationDate === '' || $collectionDate === '') continue;
+            try {
+                $published = new DateTimeImmutable($publicationDate);
+                $collected = new DateTimeImmutable($collectionDate);
+                if ($collected < $published) continue;
+                $age = (int) $published->diff($collected)->days;
+            } catch (Throwable $exception) { continue; }
+            if (abs($age - $windowDays) > 1) continue;
+            $targetId = (int) ($row['social_target_id'] ?? 0);
+            $identity = $targetId > 0 ? 'target-'.$targetId : 'manual-'.(string)($row['publication_id'] ?? $row['id']).'-'.strtolower((string)($row['plateforme'] ?? ''));
+            if (!isset($grouped[$identity]) || abs($age-$windowDays) < abs((int)$grouped[$identity]['age_days']-$windowDays)
+                || (abs($age-$windowDays) === abs((int)$grouped[$identity]['age_days']-$windowDays) && $collectionDate > $grouped[$identity]['date_collecte'])) {
+                $row['age_days'] = $age;
+                $row['date_collecte'] = $collectionDate;
+                $row['date_publication'] = $publicationDate;
+                $row['analysis_identity'] = $identity;
+                $grouped[$identity] = $row;
+            }
+        }
+
+        $weekdays = [1=>'Lundi',2=>'Mardi',3=>'Mercredi',4=>'Jeudi',5=>'Vendredi',6=>'Samedi',7=>'Dimanche'];
+        $months = [1=>'Janvier',2=>'Février',3=>'Mars',4=>'Avril',5=>'Mai',6=>'Juin',7=>'Juillet',8=>'Août',9=>'Septembre',10=>'Octobre',11=>'Novembre',12=>'Décembre'];
+        foreach ($grouped as &$row) {
+            $network = strtolower((string) ($row['plateforme'] ?? ''));
+            $row['network_label'] = $this->resolveNetworkLabel($network);
+            $row['format_label'] = ReportPresentation::value(['content_type'=>(string) ($row['content_type'] ?? 'unknown')], 'content_type');
+            $row['weekday_label'] = $weekdays[(int) date('N',strtotime($row['date_publication']))] ?? 'Jour non défini';
+            $row['month_label'] = $months[(int) date('n',strtotime($row['date_publication']))] ?? 'Mois non défini';
+            $row['daypart_label'] = '';
+            if (!empty($row['published_at']) && $network !== '' && (int)($row['social_target_id'] ?? 0) > 0) {
+                $hour = (int) date('G',strtotime((string)$row['published_at']));
+                $row['daypart_label'] = $hour >= 5 && $hour < 12 ? 'Matin (5 h–11 h)' : ($hour < 17 && $hour >= 12 ? 'Après-midi (12 h–16 h)' : ($hour >= 17 && $hour < 22 ? 'Soir (17 h–21 h)' : 'Nuit (22 h–4 h)'));
+            }
+            $row['objective_label'] = trim((string)($row['content_objective'] ?? '')) ?: 'Objectif non renseigné';
+        }
+        unset($row);
+        return array_values($grouped);
+    }
+
+    private function summarizePatternDimension(array $cohort, string $dimension, string $metric, bool $requireMultiClient, int $minimumPublications): array {
+        $groups = [];
+        foreach ($cohort as $row) {
+            $network = (string) ($row['network_label'] ?? 'Réseau non renseigné');
+            $format = (string) ($row['format_label'] ?? 'Format non renseigné');
+            $weekday = (string) ($row['weekday_label'] ?? 'Jour non défini');
+            $month = (string) ($row['month_label'] ?? 'Mois non défini');
+            $daypart = (string) ($row['daypart_label'] ?? '');
+            $objective = (string) ($row['objective_label'] ?? 'Objectif non renseigné');
+            if ($dimension === 'daypart_network' && $daypart === '') continue;
+            switch ($dimension) {
+                case 'format_network': $label = $format.' · '.$network; break;
+                case 'weekday_network': $label = $weekday.' · '.$network; break;
+                case 'daypart_network': $label = $daypart.' · '.$network; break;
+                case 'month_network': $label = $month.' · '.$network; break;
+                default: $label = $objective.' · '.$network;
+            }
+            if (!isset($groups[$label])) $groups[$label] = ['label'=>$label,'values'=>[],'publication_ids'=>[],'client_ids'=>[]];
+            if (!array_key_exists($metric,$row) || $row[$metric] === null || !is_numeric($row[$metric])) continue;
+            $groups[$label]['values'][] = (float)$row[$metric];
+            $groups[$label]['publication_ids'][] = (string)($row['analysis_identity'] ?? '');
+            if (!empty($row['analysis_client_id'])) $groups[$label]['client_ids'][] = (int)$row['analysis_client_id'];
+        }
+        $result = [];
+        $suppressed = 0;
+        foreach ($groups as $bucket) {
+            $publicationCount = count(array_unique($bucket['publication_ids']));
+            $clientCount = count(array_unique($bucket['client_ids']));
+            if ($publicationCount < $minimumPublications || ($requireMultiClient && $clientCount < 3) || empty($bucket['values'])) {
+                if ($publicationCount > 0 && ($requireMultiClient || $minimumPublications > 3)) $suppressed++;
+                continue;
+            }
+            sort($bucket['values'],SORT_NUMERIC);
+            $count = count($bucket['values']);
+            $middle = intdiv($count,2);
+            $median = $count % 2 ? $bucket['values'][$middle] : (($bucket['values'][$middle-1]+$bucket['values'][$middle])/2);
+            $result[] = ['label'=>$bucket['label'],'publications'=>$publicationCount,'clients'=>$clientCount,
+                'median'=>round($median,2),'average'=>round(array_sum($bucket['values'])/max(1,$count),2)];
+        }
+        usort($result,static function($left,$right){return ((float)$right['median']<=>$left['median']) ?: ((int)$right['publications']<=>(int)$left['publications']);});
+        $overflow = max(0, count($result) - 10);
+        return ['groups'=>array_slice($result,0,10),'suppressed'=>$suppressed + $overflow];
+    }
+
     private function buildFiltersWhere(array $filters, array &$params, $requireDate = false) {
         $clauses = [];
         $scope=AgencyAccessPolicy::clientSqlScope('scope_client','analytics','analytics_metrics');
         $projectScope=AgencyAccessPolicy::clientSqlScope('project_client','analytics','analytics_projects');
         $socialScope=AgencyAccessPolicy::clientSqlScope('social_client','analytics','analytics_social_metrics');
-        $clauses[]='(EXISTS (SELECT 1 FROM campagnes scope_campaign JOIN clients scope_client ON scope_client.id=scope_campaign.client_id WHERE scope_campaign.id=rm.campagne_id AND '.$scope['sql'].') OR EXISTS (SELECT 1 FROM projets scope_project JOIN clients project_client ON project_client.id=scope_project.client_id WHERE scope_project.id=rm.project_id AND '.$projectScope['sql'].') OR EXISTS (SELECT 1 FROM social_publications scope_social JOIN clients social_client ON social_client.id=scope_social.client_id WHERE scope_social.id=rm.social_publication_id AND scope_social.tenant_id=rm.tenant_id AND '.$socialScope['sql'].'))';
-        $params=array_merge($params,$scope['params'],$projectScope['params'],$socialScope['params']);
+        $targetScope=AgencyAccessPolicy::clientSqlScope('target_client','analytics','analytics_social_targets');
+        $clauses[]='(EXISTS (SELECT 1 FROM campagnes scope_campaign JOIN clients scope_client ON scope_client.id=scope_campaign.client_id WHERE scope_campaign.id=rm.campagne_id AND '.$scope['sql'].') OR EXISTS (SELECT 1 FROM projets scope_project JOIN clients project_client ON project_client.id=scope_project.client_id WHERE scope_project.id=rm.project_id AND '.$projectScope['sql'].') OR EXISTS (SELECT 1 FROM social_publications scope_social JOIN clients social_client ON social_client.id=scope_social.client_id WHERE scope_social.id=rm.social_publication_id AND scope_social.tenant_id=rm.tenant_id AND '.$socialScope['sql'].') OR EXISTS (SELECT 1 FROM social_publication_targets scope_target JOIN social_connections scope_connection ON scope_connection.id=scope_target.connection_id JOIN clients target_client ON target_client.id=scope_connection.client_id WHERE scope_target.id=rm.social_target_id AND '.$targetScope['sql'].'))';
+        $params=array_merge($params,$scope['params'],$projectScope['params'],$socialScope['params'],$targetScope['params']);
 
         $campagneId = (int) ($filters['campagne_id'] ?? 0);
         if ($campagneId > 0) {
@@ -730,7 +860,7 @@ class ReportingMetricModel extends Model {
             $clauses[]=ReportPresentation::typeSql().' = :filter_content_type';
             $params['filter_content_type']=$contentType;
         }
-        if($clientId>0){$clauses[]='EXISTS (SELECT 1 FROM social_publication_targets ft JOIN social_connections fc ON fc.id=ft.connection_id WHERE ft.id=rm.social_target_id AND fc.client_id=:filter_client)';$params['filter_client']=$clientId;}
+        if($clientId>0){$clauses[]='(EXISTS (SELECT 1 FROM social_publication_targets ft JOIN social_connections fc ON fc.id=ft.connection_id WHERE ft.id=rm.social_target_id AND fc.client_id=:filter_client_target) OR EXISTS (SELECT 1 FROM campagnes filter_campaign WHERE filter_campaign.id=rm.campagne_id AND filter_campaign.client_id=:filter_client_campaign) OR EXISTS (SELECT 1 FROM projets filter_project WHERE filter_project.id=rm.project_id AND filter_project.client_id=:filter_client_project) OR EXISTS (SELECT 1 FROM social_publications filter_social WHERE filter_social.id=rm.social_publication_id AND filter_social.client_id=:filter_client_social))';$params['filter_client_target']=$clientId;$params['filter_client_campaign']=$clientId;$params['filter_client_project']=$clientId;$params['filter_client_social']=$clientId;}
         $connectionId=(int)($filters['connection_id']??0);
         if($connectionId>0){$clauses[]='EXISTS (SELECT 1 FROM social_publication_targets ft WHERE ft.id=rm.social_target_id AND ft.connection_id=:filter_connection)';$params['filter_connection']=$connectionId;}
 

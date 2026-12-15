@@ -29,6 +29,10 @@ class ReportingMetricController extends Controller {
             'from' => trim((string) ($_GET['from'] ?? '')),
             'to' => trim((string) ($_GET['to'] ?? '')),
         ];
+        $analysisMetricAllowlist = ['impressions','couverture','vues','likes','commentaires','partages','clics','sauvegardes','abonnes_gagnes','engagement_rate','ctr'];
+        $analysisMetric = in_array((string)($_GET['analysis_metric'] ?? 'vues'), $analysisMetricAllowlist, true)
+            ? (string)($_GET['analysis_metric'] ?? 'vues') : 'vues';
+        $analysisWindow = (int)($_GET['analysis_window'] ?? 7) === 30 ? 30 : 7;
 
         if (($this->isPost()) && $this->can('reporting.manage')) {
             $this->handleCreate();
@@ -46,6 +50,8 @@ class ReportingMetricController extends Controller {
         $publicationReport = $this->reportingMetricModel->getPublicationAggregateReport($filters);
         $monthlyReport = $this->reportingMetricModel->getMonthlyAggregateReport($filters);
         $analysisDashboard = $this->reportingMetricModel->getDashboardAnalysis($filters);
+        $clientPatterns = $this->reportingMetricModel->getClientPublicationPatterns($filters, $analysisMetric, $analysisWindow);
+        $crossClientPatterns = $this->reportingMetricModel->getCrossClientPublicationPatterns($filters, $analysisMetric, $analysisWindow);
         $connections=(new SocialPublishingModel())->dashboardData(WorkingMonth::resolve())['connections']??[];
 
         $this->render('reporting-metric/index', [
@@ -66,6 +72,10 @@ class ReportingMetricController extends Controller {
             'publicationReport' => $publicationReport,
             'monthlyReport' => $monthlyReport,
             'analysisDashboard' => $analysisDashboard,
+            'analysisMetric' => $analysisMetric,
+            'analysisWindow' => $analysisWindow,
+            'clientPatterns' => $clientPatterns,
+            'crossClientPatterns' => $crossClientPatterns,
             'socialConnections' => $connections,
         ]);
     }

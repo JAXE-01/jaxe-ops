@@ -16,6 +16,10 @@ $canManage = !empty($canManage);
 $socialConnections = is_array($socialConnections ?? null) ? $socialConnections : [];
 $clientOptions = is_array($clientOptions ?? null) ? $clientOptions : [];
 $pageOptions = is_array($pageOptions ?? null) ? $pageOptions : [];
+$clientPatterns = is_array($clientPatterns ?? null) ? $clientPatterns : [];
+$crossClientPatterns = is_array($crossClientPatterns ?? null) ? $crossClientPatterns : [];
+$analysisMetric = (string)($analysisMetric ?? 'vues');
+$analysisWindow = (int)($analysisWindow ?? 7);
 $metricValue = static fn(array $row, string $key): string => !array_key_exists($key, $row) || $row[$key] === null
     ? '<span title="Métrique indisponible pour cette publication">—</span>'
     : number_format((int)$row[$key], 0, ',', ' ');
@@ -197,6 +201,8 @@ $barWidth = min(90, ($barPlotWidth / $barCount) * 0.65);
                 <?php endforeach; ?>
             </select>
         </label>
+        <label>Indicateur des comparaisons<select name="analysis_metric"><?php foreach(['vues'=>'Vues','impressions'=>'Impressions','couverture'=>'Portée','likes'=>'Réactions','commentaires'=>'Commentaires','partages'=>'Partages','clics'=>'Clics','sauvegardes'=>'Enregistrements','abonnes_gagnes'=>'Abonnés gagnés','engagement_rate'=>'Taux d’engagement','ctr'=>'CTR'] as $metricKey=>$metricLabel): ?><option value="<?= htmlspecialchars($metricKey) ?>" <?= $analysisMetric===$metricKey?'selected':'' ?>><?= htmlspecialchars($metricLabel) ?></option><?php endforeach ?></select></label>
+        <label>Comparer à<select name="analysis_window"><option value="7" <?= $analysisWindow===7?'selected':'' ?>>J+7 (±1 jour)</option><option value="30" <?= $analysisWindow===30?'selected':'' ?>>J+30 (±1 jour)</option></select></label>
         <label>Origine des données<select name="source"><option value="">Toutes les origines</option><option value="api" <?= ($filters['source'] ?? '') === 'api' ? 'selected' : '' ?>>Collecte API</option><option value="manual" <?= ($filters['source'] ?? '') === 'manual' ? 'selected' : '' ?>>Saisie manuelle</option></select></label>
         <label>Période filtrée par<select name="date_basis"><option value="publication" <?= ($filters['date_basis'] ?? 'publication') === 'publication' ? 'selected' : '' ?>>Date de publication</option><option value="collection" <?= ($filters['date_basis'] ?? '') === 'collection' ? 'selected' : '' ?>>Date de collecte</option></select></label>
         <label>
@@ -416,6 +422,73 @@ $barWidth = min(90, ($barPlotWidth / $barCount) * 0.65);
         </table>
     </div>
 </details>
+
+<?php
+$patternDimensionLabels = [
+    'format_network'=>'Format · réseau',
+    'weekday_network'=>'Jour de publication · réseau',
+    'daypart_network'=>'Moment de la journée · réseau',
+    'month_network'=>'Mois de l’année · réseau',
+    'objective_network'=>'Objectif · réseau',
+];
+$patternNumber = static function ($value, string $metric): string {
+    if ($value === null || !is_numeric($value)) return '—';
+    return number_format((float)$value, in_array($metric, ['ctr','engagement_rate'], true) ? 2 : 0, ',', ' ')
+        . (in_array($metric, ['ctr','engagement_rate'], true) ? ' %' : '');
+};
+$renderPatternTables = static function (array $groups, array $dimensionLabels, string $metric) use ($patternNumber): void {
+    foreach ($dimensionLabels as $dimension => $label):
+        $items = is_array($groups[$dimension] ?? null) ? $groups[$dimension] : [];
+        ?>
+        <section class="detail-card analysis-pattern-card">
+            <h3><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></h3>
+            <?php if (!$items): ?>
+                <p class="mini-text">Pas encore assez de publications comparables pour cette lecture.</p>
+            <?php else: ?>
+                <div class="table-wrap compact-table"><table>
+                    <thead><tr><th>Groupe</th><th>Médiane</th><th>Moyenne</th><th>Publications</th><?php if (!empty($items[0]['clients'])): ?><th>Clients</th><?php endif ?></tr></thead>
+                    <tbody><?php foreach ($items as $item): ?><tr>
+                        <td><?= htmlspecialchars((string)($item['label'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= $patternNumber($item['median'] ?? null, $metric) ?></td>
+                        <td><?= $patternNumber($item['average'] ?? null, $metric) ?></td>
+                        <td><?= (int)($item['publications'] ?? 0) ?></td>
+                        <?php if (!empty($items[0]['clients'])): ?><td><?= (int)($item['clients'] ?? 0) ?></td><?php endif ?>
+                    </tr><?php endforeach ?></tbody>
+                </table></div>
+            <?php endif ?>
+        </section>
+        <?php
+    endforeach;
+};
+?>
+<section class="panel publication-patterns" aria-labelledby="publication-patterns-title">
+    <div class="panel-head">
+        <div><h2 id="publication-patterns-title">Tendances des publications</h2>
+            <p class="panel-subtitle">Comparaison à âge égal après publication · <?= $analysisWindow===30?'J+30':'J+7' ?> ±1 jour · <?= htmlspecialchars(ReportPresentation::label($analysisMetric), ENT_QUOTES, 'UTF-8') ?></p></div>
+    </div>
+    <p class="reporting-data-note"><strong>Lecture prudente</strong><span>Chaque contenu n’est compté qu’une fois, avec le relevé le plus proche de la fenêtre choisie. Les résultats restent séparés par réseau. La médiane limite l’effet d’une publication exceptionnellement forte. Les heures ne sont analysées que lorsque l’heure réelle de publication est connue.</span></p>
+    <details class="analysis-pattern-section" <?= (int)($filters['client_id'] ?? 0) > 0 ? 'open' : '' ?>>
+        <summary><strong>Comparer les publications d’un client</strong><span>Formats, jours, heures, saisons et objectifs</span></summary>
+        <?php if ((int)($filters['client_id'] ?? 0) <= 0): ?>
+            <p class="mini-text">Choisissez un client dans les filtres pour afficher ses tendances propres.</p>
+        <?php else: ?>
+            <p class="mini-text"><?= (int)($clientPatterns['sample_publications'] ?? 0) ?> publication(s) comparable(s). <?= htmlspecialchars((string)($clientPatterns['note'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
+            <div class="detail-grid analysis-pattern-grid"><?php $renderPatternTables((array)($clientPatterns['groups'] ?? []), $patternDimensionLabels, $analysisMetric); ?></div>
+        <?php endif ?>
+    </details>
+    <details class="analysis-pattern-section">
+        <summary><strong>Repères anonymisés multi-clients</strong><span>Détecter les tendances observées sur plusieurs portefeuilles</span></summary>
+        <p class="mini-text"><?= htmlspecialchars((string)($crossClientPatterns['note'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+            <?php if (!empty($crossClientPatterns['available'])): ?> Panel : <?= (int)$crossClientPatterns['sample_publications'] ?> publications, <?= (int)$crossClientPatterns['sample_clients'] ?> clients.<?php endif ?>
+        </p>
+        <?php if (!empty($crossClientPatterns['available'])): ?>
+            <div class="detail-grid analysis-pattern-grid"><?php $renderPatternTables((array)($crossClientPatterns['groups'] ?? []), array_diff_key($patternDimensionLabels, ['objective_network'=>true]), $analysisMetric); ?></div>
+        <?php endif ?>
+    </details>
+</section>
+<style>
+.publication-patterns{margin:14px 0}.publication-patterns>.panel-head{margin-bottom:8px}.analysis-pattern-section{margin-top:10px;padding:12px 14px;border:1px solid var(--border-subtle,#dbe5ee);border-radius:12px;background:var(--surface-muted,#f7fafc)}.analysis-pattern-section>summary{display:flex;gap:12px;justify-content:space-between;cursor:pointer;list-style:none}.analysis-pattern-section>summary::-webkit-details-marker{display:none}.analysis-pattern-section>summary span{color:var(--text-muted,#667b90);font-size:.9em}.analysis-pattern-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:12px}.analysis-pattern-card h3{margin:0 0 10px;font-size:1rem}.analysis-pattern-card .table-wrap{overflow-x:auto}@media(max-width:640px){.analysis-pattern-section>summary{display:grid;gap:4px}}
+</style>
 
 <?php require __DIR__ . '/tables.php'; ?>
 
