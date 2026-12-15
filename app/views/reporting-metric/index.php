@@ -474,6 +474,12 @@ $renderPatternTables = static function (array $groups, array $dimensionLabels, s
         <?php else: ?>
             <p class="mini-text"><?= (int)($clientPatterns['sample_publications'] ?? 0) ?> publication(s) comparable(s). <?= htmlspecialchars((string)($clientPatterns['note'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
             <div class="detail-grid analysis-pattern-grid"><?php $renderPatternTables((array)($clientPatterns['groups'] ?? []), $patternDimensionLabels, $analysisMetric); ?></div>
+            <section class="analysis-recommendations" aria-labelledby="client-pattern-recommendations"><h3 id="client-pattern-recommendations">Pistes à tester pour ce client</h3>
+                <?php if (empty($clientPatterns['recommendations'])): ?><p class="mini-text">Aucun segment ne dépasse actuellement de 20 % la médiane de son réseau avec un échantillon suffisant.</p>
+                <?php else: ?><ul><?php foreach ((array)$clientPatterns['recommendations'] as $recommendation): ?><li><strong><?= htmlspecialchars((string)$recommendation['dimension_label'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars((string)$recommendation['label'], ENT_QUOTES, 'UTF-8') ?></strong>
+                    <span>La médiane de <?= htmlspecialchars(ReportPresentation::label($analysisMetric), ENT_QUOTES, 'UTF-8') ?> est supérieure de <?= number_format((float)$recommendation['delta_percent'], 1, ',', ' ') ?> % à la médiane de référence du réseau (<?= (int)$recommendation['publications'] ?> publications).</span>
+                    <span>Hypothèse : reproduire ce repère sur quelques prochaines publications et comparer à âge égal.</span></li><?php endforeach ?></ul><?php endif ?>
+            </section>
         <?php endif ?>
     </details>
     <details class="analysis-pattern-section">
@@ -483,11 +489,17 @@ $renderPatternTables = static function (array $groups, array $dimensionLabels, s
         </p>
         <?php if (!empty($crossClientPatterns['available'])): ?>
             <div class="detail-grid analysis-pattern-grid"><?php $renderPatternTables((array)($crossClientPatterns['groups'] ?? []), array_diff_key($patternDimensionLabels, ['objective_network'=>true]), $analysisMetric); ?></div>
+            <section class="analysis-recommendations" aria-labelledby="cross-pattern-recommendations"><h3 id="cross-pattern-recommendations">Repères généraux à expérimenter</h3>
+                <?php if (empty($crossClientPatterns['recommendations'])): ?><p class="mini-text">Aucun segment ne dépasse actuellement de 20 % la médiane de son réseau avec un échantillon suffisant.</p>
+                <?php else: ?><ul><?php foreach ((array)$crossClientPatterns['recommendations'] as $recommendation): ?><li><strong><?= htmlspecialchars((string)$recommendation['dimension_label'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars((string)$recommendation['label'], ENT_QUOTES, 'UTF-8') ?></strong>
+                    <span>La médiane de <?= htmlspecialchars(ReportPresentation::label($analysisMetric), ENT_QUOTES, 'UTF-8') ?> dépasse de <?= number_format((float)$recommendation['delta_percent'], 1, ',', ' ') ?> % la référence de ce réseau (<?= (int)$recommendation['publications'] ?> publications, <?= (int)$recommendation['clients'] ?> clients).</span>
+                    <span>Hypothèse : vérifier si ce repère se confirme lors des prochaines publications, par test et à âge égal.</span></li><?php endforeach ?></ul><?php endif ?>
+            </section>
         <?php endif ?>
     </details>
 </section>
 <style>
-.publication-patterns{margin:14px 0}.publication-patterns>.panel-head{margin-bottom:8px}.analysis-pattern-section{margin-top:10px;padding:12px 14px;border:1px solid var(--border-subtle,#dbe5ee);border-radius:12px;background:var(--surface-muted,#f7fafc)}.analysis-pattern-section>summary{display:flex;gap:12px;justify-content:space-between;cursor:pointer;list-style:none}.analysis-pattern-section>summary::-webkit-details-marker{display:none}.analysis-pattern-section>summary span{color:var(--text-muted,#667b90);font-size:.9em}.analysis-pattern-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:12px}.analysis-pattern-card h3{margin:0 0 10px;font-size:1rem}.analysis-pattern-card .table-wrap{overflow-x:auto}@media(max-width:640px){.analysis-pattern-section>summary{display:grid;gap:4px}}
+.publication-patterns{margin:14px 0}.publication-patterns>.panel-head{margin-bottom:8px}.analysis-pattern-section{margin-top:10px;padding:12px 14px;border:1px solid var(--border-subtle,#dbe5ee);border-radius:12px;background:var(--surface-muted,#f7fafc)}.analysis-pattern-section>summary{display:flex;gap:12px;justify-content:space-between;cursor:pointer;list-style:none}.analysis-pattern-section>summary::-webkit-details-marker{display:none}.analysis-pattern-section>summary span{color:var(--text-muted,#667b90);font-size:.9em}.analysis-pattern-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-top:12px}.analysis-pattern-card h3{margin:0 0 10px;font-size:1rem}.analysis-pattern-card .table-wrap{overflow-x:auto}.analysis-recommendations{margin-top:12px;padding:12px;border-left:3px solid var(--accent,#3b82b8);border-radius:8px;background:var(--surface,#fff)}.analysis-recommendations h3{margin:0 0 8px;font-size:1rem}.analysis-recommendations ul{display:grid;gap:10px;margin:0;padding-left:20px}.analysis-recommendations li span{display:block;margin-top:3px;color:var(--text-muted,#667b90)}@media(max-width:640px){.analysis-pattern-section>summary{display:grid;gap:4px}}
 </style>
 
 <?php require __DIR__ . '/tables.php'; ?>

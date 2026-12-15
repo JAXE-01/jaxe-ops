@@ -701,6 +701,7 @@ class ReportingMetricModel extends Model {
         $groups = [];
         foreach ($dimensions as $dimension) $groups[$dimension] = $this->summarizePatternDimension($cohort, $dimension, $metric, false, 3)['groups'];
         return ['available'=>true,'sample_publications'=>count($cohort),'window_days'=>$windowDays,'metric'=>$metric,'groups'=>$groups,
+            'recommendations'=>$this->buildPatternRecommendations($cohort, $dimensions, $metric, false, 3, 1),
             'note'=>'Chaque publication est comparée au relevé le plus proche de J+'. $windowDays .' (tolérance ±1 jour). Les groupes affichés comptent au moins 3 publications. Analyse calculée sur les 5 000 relevés les plus récents du périmètre filtré.'];
     }
 
@@ -721,6 +722,7 @@ class ReportingMetricModel extends Model {
         $eligible = count($clientIds) >= 3 && count($cohort) >= 10;
         return ['available'=>$eligible,'sample_publications'=>count($cohort),'sample_clients'=>count($clientIds),
             'window_days'=>$windowDays,'metric'=>$metric,'groups'=>$eligible ? $groups : array_fill_keys($dimensions, []),
+            'recommendations'=>$eligible ? $this->buildPatternRecommendations($cohort, $dimensions, $metric, true, 10, 3) : [],
             'suppressed_groups'=>$eligible ? $suppressedGroupCount : 0,
             'minimum_publications'=>10,'minimum_clients'=>3,
             'note'=>$eligible ? 'Résultats anonymisés. Un groupe est affiché seulement avec au moins 10 publications issues de 3 clients. Les catégories plus petites sont masquées. Analyse calculée sur les 5 000 relevés les plus récents du périmètre filtré.' : 'Le panel anonymisé apparaît lorsque le périmètre contient au moins 10 publications comparables provenant de 3 clients.'];
@@ -813,6 +815,83 @@ class ReportingMetricModel extends Model {
         usort($result,static function($left,$right){return ((float)$right['median']<=>$left['median']) ?: ((int)$right['publications']<=>(int)$left['publications']);});
         $overflow = max(0, count($result) - 10);
         return ['groups'=>array_slice($result,0,10),'suppressed'=>$suppressed + $overflow];
+    }
+
+    private function buildPatternRecommendations(array $cohort, array $dimensions, string $metric, bool $multiClient, int $minimumPublications, int $minimumClients): array {
+        $networkValues = [];
+        $networkPublications = [];
+        $networkClients = [];
+        $groups = [];
+        foreach ($cohort as $row) {
+            if (!array_key_exists($metric, $row) || $row[$metric] === null || !is_numeric($row[$metric])) continue;
+            $network = (string)($row['network_label'] ?? 'Réseau non renseigné');
+            $value = (float)$row[$metric];
+            $identity = (string)($row['analysis_identity'] ?? '');
+            $clientId = (int)($row['analysis_client_id'] ?? 0);
+            $networkValues[$network][] = $value;
+            $networkPublications[$network][] = $identity;
+            if ($clientId > 0) $networkClients[$network][] = $clientId;
+            foreach ($dimensions as $dimension) {
+                $label = $this->patternDimensionLabel($row, (string)$dimension);
+                if ($label === '') continue;
+                $key = $network.'|'.$dimension.'|'.$label;
+                if (!isset($groups[$key])) $groups[$key] = ['label'=>$label,'network'=>$network,'dimension'=>$dimension,'values'=>[],'publications'=>[],'clients'=>[]];
+                $groups[$key]['values'][] = $value;
+                $groups[$key]['publications'][] = $identity;
+                if ($clientId > 0) $groups[$key]['clients'][] = $clientId;
+            }
+        }
+
+        $recommendations = [];
+        foreach ($groups as $group) {
+            $publicationCount = count(array_unique($group['publications']));
+            $clientCount = count(array_unique($group['clients']));
+            $baselinePublicationCount = count(array_unique($networkPublications[$group['network']] ?? []));
+            $baselineClientCount = count(array_unique($networkClients[$group['network']] ?? []));
+            if ($publicationCount < $minimumPublications || ($multiClient && $clientCount < $minimumClients)
+                || ($multiClient && ($baselinePublicationCount < 10 || $baselineClientCount < 3))
+                || (!$multiClient && $baselinePublicationCount < 5)) continue;
+            $groupMedian = $this->medianValue($group['values']);
+            $baselineMedian = $this->medianValue($networkValues[$group['network']] ?? []);
+            if ($groupMedian === null || $baselineMedian === null || $baselineMedian <= 0) continue;
+            $deltaPercent = (($groupMedian - $baselineMedian) / $baselineMedian) * 100;
+            if ($deltaPercent < 20) continue;
+            $recommendations[] = [
+                'label'=>$group['label'], 'network'=>$group['network'], 'dimension_label'=>$this->patternDimensionTitle((string)$group['dimension']),
+                'median'=>round($groupMedian,2), 'baseline_median'=>round($baselineMedian,2), 'delta_percent'=>round($deltaPercent,1),
+                'publications'=>$publicationCount, 'clients'=>$clientCount,
+            ];
+        }
+        usort($recommendations, static function($left,$right){ return ((float)$right['delta_percent'] <=> (float)$left['delta_percent']) ?: ((int)$right['publications'] <=> (int)$left['publications']); });
+        return array_slice($recommendations, 0, 3);
+    }
+
+    private function patternDimensionLabel(array $row, string $dimension): string {
+        $network = (string)($row['network_label'] ?? 'Réseau non renseigné');
+        $labels = [
+            'format_network'=>(string)($row['format_label'] ?? 'Format non renseigné'),
+            'weekday_network'=>(string)($row['weekday_label'] ?? 'Jour non défini'),
+            'daypart_network'=>(string)($row['daypart_label'] ?? ''),
+            'month_network'=>(string)($row['month_label'] ?? 'Mois non défini'),
+            'objective_network'=>(string)($row['objective_label'] ?? 'Objectif non renseigné'),
+        ];
+        $label = $labels[$dimension] ?? '';
+        return $label === '' ? '' : $label.' · '.$network;
+    }
+
+    private function patternDimensionTitle(string $dimension): string {
+        return [
+            'format_network'=>'Format', 'weekday_network'=>'Jour de publication', 'daypart_network'=>'Heure de publication',
+            'month_network'=>'Mois', 'objective_network'=>'Objectif',
+        ][$dimension] ?? 'Segment';
+    }
+
+    private function medianValue(array $values): ?float {
+        if (!$values) return null;
+        sort($values, SORT_NUMERIC);
+        $count = count($values);
+        $middle = intdiv($count, 2);
+        return $count % 2 ? (float)$values[$middle] : (((float)$values[$middle-1] + (float)$values[$middle]) / 2);
     }
 
     private function buildFiltersWhere(array $filters, array &$params, $requireDate = false) {

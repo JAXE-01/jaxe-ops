@@ -83,6 +83,10 @@ Le collecteur actuel remplace les snapshots d’une même journée dans `reporti
 
 Les comptages de personnes uniques ne s’additionnent pas entre publications ou réseaux. Le total moins le payant n’est pas automatiquement une portée organique valide. Les fenêtres d’attribution publicitaires et les définitions de vue doivent accompagner chaque comparaison.
 
+## Portée du lot Analyse 6
+
+Le reporting propose jusqu’à trois pistes exploratoires par client ou sur le panel multi-clients lorsqu’un segment atteint le seuil d’échantillon existant et que sa médiane dépasse d’au moins 20 % la médiane générale de son réseau, à fenêtre J+7/J+30 identique. La piste affiche le segment, l’écart et l’effectif, puis suggère un test futur comparable. Elle ne prétend pas expliquer la cause de l’écart; format, sujet, saison, audience et budget peuvent varier ensemble. Les corrélations décalées, tests A/B suivis et recommandations publicitaires demeurent hors de ce lot.
+
 ## Lien social → site → Google
 
 Ajouter des UTM stables par publication/déclinaison (`utm_source`, `utm_medium`, `utm_campaign`, `utm_content`), sans données personnelles et sans écraser des tags existants sans validation. [Référence Google](https://support.google.com/analytics/answer/10917952?hl=fr).
