@@ -29,7 +29,7 @@ Livrer une première boucle analytique qui permet d’observer les publications 
 
 ## État actuel
 
-Les lots 3 à 5 sont poussés sur `codex/strax-v3.0-refonte-ux`, commit `7a9f801 Add client and cross-client publication patterns`, après le commit `a2bf446` des lots 1–2. Le lot 6 est réalisé localement avant le push. Aucun schéma ou migration de base n’a été ajouté.
+Les lots 3 à 5 sont poussés sur `codex/strax-v3.0-refonte-ux`, commit `7a9f801 Add client and cross-client publication patterns`, après le commit `a2bf446` des lots 1–2. Le lot 6 est poussé en `567f633 Add exploratory publication recommendations`. Aucun schéma ou migration de base n’a été ajouté.
 
 ## Problèmes rencontrés
 
@@ -37,7 +37,7 @@ La recette des requêtes sur MySQL et le rendu dans le navigateur ne sont pas en
 
 ## Prochaine étape
 
-Pousser le lot 6, puis effectuer une recette MySQL et navigateur avec plusieurs clients et profils autorisés. Contrôler fenêtres J+7/J+30, groupes sous-seuil et hypothèses de recommandation; aucun post réel.
+Effectuer une recette MySQL et navigateur avec plusieurs clients et profils autorisés. Contrôler fenêtres J+7/J+30, groupes sous-seuil et hypothèses de recommandation; aucun post réel.
 
 ## Tests et vérifications
 
