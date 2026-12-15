@@ -11,5 +11,15 @@
 .import-month-fieldset[aria-invalid="true"]{border-color:var(--color-danger,#bd4141)}
 .import-month-error{display:block;margin-top:7px;color:var(--color-danger,#a52d2d);font-weight:700}
 .import-month-error[hidden]{display:none}
+.import-center-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:16px}
+.import-center-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;padding:16px;border:1px solid var(--border-color,#d5e2ed);border-radius:14px;background:var(--surface-soft,#f7fafd);color:var(--text-primary,#20344e);text-decoration:none}
+.import-center-card strong{font-size:1rem}
+.import-center-card>span:not(.import-center-state){color:var(--text-secondary,#527087);font-size:.88rem;line-height:1.45}
+.import-center-card.is-ready{border-color:var(--color-primary,#3677ad);background:var(--surface,#fff)}
+.import-center-card.is-ready:hover,.import-center-card.is-ready:focus-visible{outline:3px solid var(--focus-ring,#73b8eb);outline-offset:2px}
+.import-center-card[aria-disabled="true"]{opacity:.82}
+.import-center-state{font-size:.75rem;font-weight:750;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary,#527087)}
+.import-center-card.is-ready .import-center-state{color:var(--color-primary,#3677ad)}
+.import-center-card .button{margin-top:auto;pointer-events:none}
 @media(max-width:760px){.import-month-fieldset{padding:11px}.import-month-options{grid-template-columns:repeat(2,minmax(0,1fr));max-height:34vh}.import-month-option{min-height:48px;padding:8px}.import-month-toolbar{align-items:flex-start}}
 @media(max-width:380px){.import-month-options{grid-template-columns:1fr}}

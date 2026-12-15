@@ -7,8 +7,45 @@ $selectedMonthQuery = (string) ($selectedMonthQuery ?? '');
 $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . $selectedMonthQuery : '');
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/editorial-import.css')) ?>">
+<section class="panel import-center" aria-labelledby="import-center-title">
+    <h2 id="import-center-title">Centre d’import</h2>
+    <p>Choisissez une famille. Chaque import disponible conserve son propre modèle, son aperçu et ses contrôles d’accès.</p>
+    <div class="import-center-grid">
+        <a class="import-center-card is-ready" href="#import-editorial">
+            <span class="import-center-state">Disponible</span>
+            <strong>Contenus, briefs et scripts</strong>
+            <span>Excel ou CSV · calendrier existant · aperçu avant confirmation</span>
+            <span class="button secondary">Ouvrir l’import éditorial</span>
+        </a>
+        <article class="import-center-card" aria-disabled="true">
+            <span class="import-center-state">À préparer</span>
+            <strong>Clients et contacts</strong>
+            <span>Le modèle client/contact existe; le mapping, les doublons et l’aperçu d’import restent à définir.</span>
+        </article>
+        <article class="import-center-card" aria-disabled="true">
+            <span class="import-center-state">À préparer</span>
+            <strong>Cibles et personas</strong>
+            <span>Le modèle de configuration des cibles du Lot 22 doit être défini avant son import.</span>
+        </article>
+        <article class="import-center-card" aria-disabled="true">
+            <span class="import-center-state">À préparer</span>
+            <strong>Matrices et idées</strong>
+            <span>Règles de rapprochement, historique et détection des doublons à cadrer.</span>
+        </article>
+        <article class="import-center-card" aria-disabled="true">
+            <span class="import-center-state">À préparer</span>
+            <strong>Projets</strong>
+            <span>Import désactivé tant que les règles de création du calendrier et du pipeline ne sont pas spécifiées.</span>
+        </article>
+        <article class="import-center-card" aria-disabled="true">
+            <span class="import-center-state">À préparer</span>
+            <strong>Médias seuls</strong>
+            <span>L’import de fichiers sans création de livrable n’est pas encore proposé.</span>
+        </article>
+    </div>
+</section>
 <section class="panel">
-    <h2>Importer des contenus, briefs et scripts</h2>
+    <h2 id="import-editorial">Importer des contenus, briefs et scripts</h2>
     <p>Choisissez un projet et un mois. Le modèle Excel comprend un onglet Pages carrousel avec une ligne par sous-visuel; la description publication reste commune. L’aperçu montre les changements avant leur enregistrement.</p>
     <?php if (!empty($error)): ?><div class="flash error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <form method="get" action="<?= htmlspecialchars(route_url('/import-masse')) ?>" class="form-grid" data-import-month-form novalidate>

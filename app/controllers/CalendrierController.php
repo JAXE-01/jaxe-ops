@@ -70,7 +70,7 @@ class CalendrierController extends Controller {
         foreach ($availableMonths as $available) $monthOptions[substr((string) $available['value'], 0, 7)] = $available['label'];
         $selectedMonthQuery = http_build_query(['project_id' => $projectId, 'months' => $selectedMonths]);
         $this->render('import-masse/index', [
-            'pageTitle' => 'Import éditorial en masse', 'projects' => $projects, 'projectId' => $projectId,
+            'pageTitle' => 'Centre d’import', 'projects' => $projects, 'projectId' => $projectId,
             'month' => $selectedMonths[0] ?? '', 'selectedMonths' => $selectedMonths, 'monthOptions' => $monthOptions,
             'calendar' => $calendar, 'plan' => $plan, 'selectedMonthQuery' => $selectedMonthQuery,
             'preview' => $workspace ? $this->editorialPreview($workspace, $user) : null,
