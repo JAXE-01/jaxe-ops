@@ -1233,11 +1233,14 @@ class CalendrierController extends Controller {
                 $stmt = $db->prepare('SELECT id FROM livrable_items WHERE plan_mensuel_id = ? ORDER BY id');
                 $stmt->execute([$selectedPlanId]);
                 foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
-                    $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                    $isContentManager = $this->canManageContentSetup($user);
+                    $item = $isContentManager
+                        ? $this->calendrierModel->getEditorialImportWorkspace($id)
+                        : $this->calendrierModel->getContentWorkspace($id, $user);
                     if (!$item) continue;
                     $taskType = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
                     $task = $item['taskMap'][$taskType] ?? null;
-                    if (!$task || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) continue;
+                    if (!$isContentManager && (!$task || !$this->calendrierModel->getTaskWorkspace((int)$task['id'], $user))) continue;
                     foreach ($fields['contenu'] as $key) {
                         if (strpos($key, 'tpack_') === 0
                             && trim((string) ($item['contenu_' . $key] ?? $item[$key] ?? '')) !== '') {
@@ -1293,7 +1296,7 @@ class CalendrierController extends Controller {
         }
 
         if (!$this->canManageContentSetup($user)) {
-            throw new RuntimeException('Vous ne pouvez pas modifier les fiches contenu.');
+            throw new RuntimeException('Accès refusé : seuls les rôles Admin, CC ou CM peuvent importer les fiches et les briefs.');
         }
         $action = $_POST['editorial_action'];
         if ($action === 'cancel') {
@@ -1310,7 +1313,7 @@ class CalendrierController extends Controller {
             }
             $allowedPlanIds = array_map('intval', array_keys($workspace['plan_map'] ?? [$planId => (int) $workspace['projet_id']]));
             [$rows, $errors] = EditorialSpreadsheet::read($file['tmp_name'], $format, $planId, $fields, $allowedPlanIds);
-            [$changes, $validationErrors] = $this->editorialChanges($rows, $workspace, $user);
+            [$changes, $validationErrors, $warnings] = $this->editorialChanges($rows, $workspace, $user);
             $_SESSION['editorial_preview'] = [
                 'token' => bin2hex(random_bytes(24)),
                 'user' => (int) ($user['id'] ?? 0),
@@ -1320,27 +1323,29 @@ class CalendrierController extends Controller {
                 'expires' => time() + 1800,
                 'changes' => $changes,
                 'errors' => array_merge($errors, $validationErrors),
+                'warnings' => $warnings,
             ];
             return;
         }
         $preview = $this->editorialPreview($workspace, $user);
         $token = $_POST['preview_token'] ?? null;
         if ($action !== 'confirm' || !$preview || !is_string($token) || !hash_equals($preview['token'], $token)
-            || $preview['errors'] || !$preview['changes']) {
+            || !$preview['changes']) {
             throw new RuntimeException('Préparez un aperçu valide avant de confirmer.');
         }
         $originalPost = $_POST;
         $db->beginTransaction();
         try {
-            [$freshChanges, $errors] = $this->editorialChanges($preview['changes'], $workspace, $user);
-            if ($errors || $freshChanges !== $preview['changes']) {
+            [$freshChanges, $validationErrors, $warnings] = $this->editorialChanges($preview['changes'], $workspace, $user);
+            if ($warnings !== ($preview['warnings'] ?? []) || $freshChanges !== $preview['changes']) {
                 unset($_SESSION['editorial_preview']);
                 throw new RuntimeException('Les données ou les accès ont changé. Préparez un nouvel aperçu.');
             }
             $updatedMonthlyPlans = [];
+            $partialErrorCount = count((array)($preview['errors'] ?? []));
             foreach ($freshChanges as $values) {
                 $id = $values['livrable_id'];
-                $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                $item = $this->calendrierModel->getEditorialImportWorkspace($id);
                 $planId = (int) ($values['plan_id'] ?? $item['plan_mensuel_id']);
                 if (!empty($values['mois']) && !isset($updatedMonthlyPlans[$planId])) {
                     $monthly = [
@@ -1350,21 +1355,17 @@ class CalendrierController extends Controller {
                     ];
                     $this->calendrierModel->updatePlanMonthlyContext($planId, array_replace($monthly, $values['mois']));
                     $updatedMonthlyPlans[$planId] = true;
-                    $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                    $item = $this->calendrierModel->getEditorialImportWorkspace($id);
                 }
                 if ($values['contenu']) {
                     $_POST = $values['contenu'];
                     [$month, $content] = $this->buildContentWorkspacePayload($item);
                     $this->calendrierModel->saveContentWorkspace($id, $month, $content);
-                    $item = $this->calendrierModel->getContentWorkspace($id, $user);
+                    $item = $this->calendrierModel->getEditorialImportWorkspace($id);
                 }
                 if ($values['brief']) {
                     $isVideo = $item['type_livrable'] === 'Video';
                     $task = $item['taskMap'][$isVideo ? 'Script' : 'Brief'] ?? null;
-                    $task = $task ? $this->calendrierModel->getTaskWorkspace((int) $task['id'], $user) : null;
-                    if (!$task || $this->isClienteleUser()) {
-                        throw new RuntimeException('Brief ou script inaccessible : ' . $id);
-                    }
                     $existing = $item['brief'] ?? [];
                     $_POST = array_replace($existing, $values['brief']);
                     $_POST['page_messages'] = array_column((array) ($existing['pages_carrousel'] ?? []), 'message');
@@ -1387,7 +1388,7 @@ class CalendrierController extends Controller {
                         }
                     }
                     $this->calendrierModel->saveDeliverableBrief($id, $brief, $deliverable);
-                    if ($taskPayload) {
+                    if ($taskPayload && $task) {
                         $this->calendrierModel->saveTaskWorkflow((int) $taskPayload['id'], $taskPayload['update']);
                         if ($managerImport) $this->calendrierModel->recordInternalValidationDecision((int) $taskPayload['id'], 'Valide', 'Brief validé lors de l’import par un manager.');
                         if ($taskPayload['update']['statut'] === 'Terminee') PipelineService::unlockChildrenIfParentCompleted((int) $taskPayload['id']);
@@ -1410,7 +1411,9 @@ class CalendrierController extends Controller {
             }
             $db->commit();
             unset($_SESSION['editorial_preview']);
-            $this->flash('success', count($freshChanges) . ' livrable(s) mis à jour.');
+            $message = count($freshChanges) . ' livrable(s) mis à jour.';
+            if ($partialErrorCount > 0) $message .= ' Import partiel : ' . $partialErrorCount . ' ligne(s) ou champ(s) ignoré(s), détaillés dans l’aperçu.';
+            $this->flash('success', $message);
         } catch (Throwable $exception) {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -1443,13 +1446,19 @@ class CalendrierController extends Controller {
     private function editorialChanges(array $rows, array $workspace, array $user): array {
         $changes = [];
         $errors = [];
+        $warnings = [];
         $monthlyValuesByPlan = [];
         foreach ($rows as $row) {
             $id = $row['livrable_id'];
             if (empty($row['contenu']) && empty($row['brief']) && empty($row['mois'])) {
                 continue;
             }
-            $item = $this->calendrierModel->getContentWorkspace($id, $user);
+            try {
+                $item = $this->calendrierModel->getEditorialImportWorkspace($id);
+            } catch (DomainException $exception) {
+                $errors[] = "[Permissions] Livrable $id : accès refusé pour cet espace.";
+                continue;
+            }
             $rowPlanId = (int) ($row['plan_id'] ?? $workspace['plan_mensuel_id']);
             $planMap = (array) ($workspace['plan_map'] ?? []);
             $allowedProjectId = (int) ($planMap[$rowPlanId] ?? $workspace['projet_id']);
@@ -1458,20 +1467,27 @@ class CalendrierController extends Controller {
                 || (!$planMap && $rowPlanId !== (int) $workspace['plan_mensuel_id'])
                 || ($planMap && !array_key_exists($rowPlanId, $planMap))
                 || $allowedProjectId !== (int) $item['projet_id']) {
-                $errors[] = "Livrable $id hors du calendrier ou inaccessible.";
+                $errors[] = $item
+                    ? "[Identifiant] Livrable $id hors du projet ou du calendrier sélectionné."
+                    : "[Identifiant] Livrable $id introuvable.";
                 continue;
             }
-            if ($row['brief']) {
+            if (!empty($row['brief'])) {
+                $initializationIssue = $this->calendrierModel->getBriefInitializationPrerequisite((int) $id);
+                if ($initializationIssue !== null) {
+                    $errors[] = "[Prérequis] Livrable $id : $initializationIssue";
+                    unset($row['brief']);
+                }
+            }
+            if (!empty($row['brief'])) {
                 $type = $item['type_livrable'] === 'Video' ? 'Script' : 'Brief';
                 if (isset($row['brief']['pages_carrousel']) && strcasecmp((string) ($item['sous_type'] ?? ''), 'Carrousel') !== 0) {
-                    $errors[] = "Livrable $id : seules les lignes de type Carrousel peuvent recevoir des pages.";
-                    continue;
+                    $errors[] = "[Donnée] Livrable $id : les pages carrousel sont ignorées car ce livrable n’est pas un carrousel.";
+                    unset($row['brief']['pages_carrousel']);
                 }
                 $task = $item['taskMap'][$type] ?? null;
-                if (!$task || $this->isClienteleUser()
-                    || !$this->calendrierModel->getTaskWorkspace((int) $task['id'], $user)) {
-                    $errors[] = "Brief ou script inaccessible pour le livrable $id.";
-                    continue;
+                if (!$task) {
+                    $warnings[] = "[Prérequis workflow] Livrable $id : le brief/script sera enregistré, mais aucune tâche $type n’existe; le statut de la tâche pipeline ne sera pas modifié.";
                 }
             }
             $change = ['plan_id' => (int) $item['plan_mensuel_id'], 'livrable_id' => $id, 'titre' => $item['titre'], 'contenu' => [], 'brief' => [], 'mois' => [], 'avant' => []];
@@ -1505,7 +1521,8 @@ class CalendrierController extends Controller {
                     if ($section === 'mois') {
                         $planId = (int) $item['plan_mensuel_id'];
                         if (isset($monthlyValuesByPlan[$planId][$key]) && $monthlyValuesByPlan[$planId][$key] !== $value) {
-                            $errors[] = "Calendrier $planId : les valeurs du mois diffèrent entre plusieurs lignes ($key).";
+                            $errors[] = "[Donnée] Calendrier $planId : les valeurs du mois diffèrent entre plusieurs lignes ($key).";
+                            continue;
                         } else {
                             $monthlyValuesByPlan[$planId][$key] = $value;
                         }
@@ -1517,7 +1534,8 @@ class CalendrierController extends Controller {
                         'tpack_hook' => 255, 'tpack_platform' => 120,
                     ][$key] ?? null;
                     if ($limit !== null && mb_strlen($value) > $limit) {
-                        $errors[] = "Livrable $id, $key : $limit caractères maximum.";
+                        $errors[] = "[Donnée] Livrable $id, $key : $limit caractères maximum; ce champ n’est pas importé.";
+                        continue;
                     }
                     if ((string) $current !== $value) {
                         $change[$section][$key] = $value;
@@ -1529,7 +1547,7 @@ class CalendrierController extends Controller {
                 $changes[] = $change;
             }
         }
-        return [$changes, $errors];
+        return [$changes, $errors, array_values(array_unique($warnings))];
     }
 
     private function buildContentWorkspacePayload(array $workspace) {

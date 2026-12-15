@@ -221,7 +221,7 @@ class EditorialSpreadsheet {
             $sheetSection = $name === 'CSV' ? null : array_search($name, self::SHEETS, true);
             if ($sheetSection === 'pages') {
                 $headers = array_map(static fn($cell) => trim((string) $cell), array_shift($table) ?? []);
-                if ($headers !== self::PAGE_HEADERS) { $errors[] = "$name : en-têtes invalides. Utilisez le modèle fourni."; continue; }
+                if ($headers !== self::PAGE_HEADERS) { $errors[] = "[Format] $name : en-têtes invalides. Utilisez le modèle fourni."; continue; }
                 foreach ($table as $lineNumber => $line) {
                     if (isset($line[0]) && strtoupper(trim((string) $line[0])) === 'INSTRUCTIONS') continue;
                     if (count(array_filter($line, static fn($v) => $v !== '' && $v !== null)) === 0) continue;
@@ -230,10 +230,10 @@ class EditorialSpreadsheet {
                     $id = filter_var($data['livrable_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
                     $rowPlan = filter_var($data['plan_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
                     $pageNumber = filter_var($data['numero_page'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
-                    if ($id === false || $pageNumber === false || $rowPlan === false || ($allowedPlans && !in_array((int) $rowPlan, array_map('intval', $allowedPlans), true)) || (!$allowedPlans && (int) $rowPlan !== $plan)) { $errors[] = "$label : calendrier, livrable ou numéro de page invalide."; continue; }
+                    if ($id === false || $pageNumber === false || $rowPlan === false || ($allowedPlans && !in_array((int) $rowPlan, array_map('intval', $allowedPlans), true)) || (!$allowedPlans && (int) $rowPlan !== $plan)) { $errors[] = "[Identifiant] $label : calendrier, livrable ou numéro de page invalide."; continue; }
                     $rows[$id] ??= ['plan_id' => (int) $rowPlan, 'livrable_id' => (int) $id, 'contenu' => [], 'brief' => [], 'mois' => []];
                     $pageIndex = (int) $pageNumber - 1;
-                    if (isset($rows[$id]['brief']['pages_carrousel'][$pageIndex])) { $errors[] = "$label : numéro de page en double."; continue; }
+                    if (isset($rows[$id]['brief']['pages_carrousel'][$pageIndex])) { $errors[] = "[Identifiant] $label : numéro de page en double."; continue; }
                     $pageValues = ['format' => (string) $data['format'], 'titre' => (string) $data['titre_page'], 'details_message' => (string) $data['details_message'], 'cta' => (string) $data['cta'], 'informations_complementaires' => (string) $data['informations_complementaires'], 'recommandation_design' => (string) $data['recommandation_design']];
                     foreach ($pageValues as $pageField => $pageValue) if (!mb_check_encoding($pageValue, 'UTF-8') || strlen($pageValue) > 65535) $errors[] = "$label : contenu de page invalide ou trop long ($pageField).";
                     $rows[$id]['brief']['pages_carrousel'][$pageIndex] = array_merge(['index' => (int) $pageNumber], $pageValues);
@@ -245,7 +245,7 @@ class EditorialSpreadsheet {
             $headers = array_map(static fn($cell) => trim((string) $cell), array_shift($table) ?? []);
             if (array_diff(self::ID_COLUMNS, $headers) || array_diff($headers, self::headers($allowed))
                 || count(array_unique($headers)) !== count($headers)) {
-                $errors[] = "$name : en-têtes invalides. Utilisez le modèle fourni.";
+                $errors[] = "[Format] $name : en-têtes invalides. Utilisez le modèle fourni.";
                 continue;
             }
             $seen = [];
@@ -266,13 +266,13 @@ class EditorialSpreadsheet {
                     ? in_array((int) $rowPlan, array_map('intval', $allowedPlans), true)
                     : (string) $rowPlan === (string) $plan);
                 if ($id === false || !$planAllowed || isset($seen[$id])) {
-                    $errors[] = "$label : identifiant absent, en double ou hors du calendrier.";
+                    $errors[] = "[Identifiant] $label : identifiant absent, en double ou hors du calendrier.";
                     continue;
                 }
                 $seen[$id] = true;
                 $rows[$id] ??= ['plan_id' => (int) $rowPlan, 'livrable_id' => $id, 'contenu' => [], 'brief' => [], 'mois' => []];
                 if ((int) $rows[$id]['plan_id'] !== (int) $rowPlan) {
-                    $errors[] = "$label : le livrable est associé à plusieurs calendriers.";
+                    $errors[] = "[Identifiant] $label : le livrable est associé à plusieurs calendriers.";
                     continue;
                 }
                 foreach ($allowed as $section => $keys) {
@@ -282,7 +282,7 @@ class EditorialSpreadsheet {
                             continue;
                         }
                         if (!mb_check_encoding($value, 'UTF-8') || strlen($value) > 65535 || strpos($value, "\0") !== false) {
-                            $errors[] = "$label : contenu invalide ou trop long ($key).";
+                            $errors[] = "[Donnée] $label : contenu invalide ou trop long ($key).";
                             continue;
                         }
                         if ($format === 'csv' && preg_match("/^'(?:[\\x00-\\x20]*[=+@-]|[\\t\\r\\n]|')/", $value)) {
@@ -295,7 +295,7 @@ class EditorialSpreadsheet {
                         }
                         if ($key === 'pages_carrousel') {
                             $decodedPages = json_decode($value, true);
-                            if (!is_array($decodedPages)) { $errors[] = "$label : structure des pages de carrousel invalide."; continue; }
+                            if (!is_array($decodedPages)) { $errors[] = "[Donnée] $label : structure des pages de carrousel invalide."; continue; }
                             $rows[$id][$section][$key] = $decodedPages;
                         } else $rows[$id][$section][$key] = $value;
                     }

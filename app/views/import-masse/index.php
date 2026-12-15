@@ -39,6 +39,8 @@ $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . 
         <?php endif; ?>
         <?php if ($preview): ?>
         <h3>Aperçu : <?= count($preview['changes'] ?? []) ?> livrable(s) à modifier</h3>
+        <?php if (!empty($preview['errors']) && !empty($preview['changes'])): ?><div class="flash info" role="status">Import partiel possible : seuls les champs et livrables affichés dans l’aperçu seront enregistrés. Les lignes ou champs en erreur seront ignorés.</div><?php endif; ?>
+        <?php if (!empty($preview['warnings'])): ?><h3>Points de workflow à signaler</h3><ul><?php foreach ($preview['warnings'] as $previewWarning): ?><li><?= htmlspecialchars($previewWarning) ?></li><?php endforeach; ?></ul><?php endif; ?>
         <?php $shownMonthChanges = []; foreach ((array) ($preview['changes'] ?? []) as $change): $monthSection = $change['mois'] ?? []; $monthPlanId = (int) ($change['plan_id'] ?? 0); if (isset($shownMonthChanges[$monthPlanId])) $monthSection = []; elseif ($monthSection) $shownMonthChanges[$monthPlanId] = true; ?>
             <article class="panel"><strong><?= htmlspecialchars($change['titre']) ?></strong>
                 <?php foreach (['mois' => 'Informations générales du mois', 'contenu' => 'Contenu', 'brief' => 'Brief / script'] as $section => $label): $sectionChanges = $section === 'mois' ? $monthSection : ($change[$section] ?? []); if (empty($sectionChanges)) continue; ?>
@@ -49,10 +51,10 @@ $transferUrl = route_url('/import-masse') . ($selectedMonthQuery !== '' ? '?' . 
         <?php endforeach; ?>
         <form method="post" action="<?= htmlspecialchars($transferUrl) ?>">
             <input type="hidden" name="editorial_action" value="confirm"><input type="hidden" name="preview_token" value="<?= htmlspecialchars($preview['token']) ?>">
-            <button class="button" type="submit" <?= !empty($preview['errors']) || empty($preview['changes']) ? 'disabled' : '' ?>>Confirmer l’import</button>
+            <button class="button" type="submit" <?= empty($preview['changes']) ? 'disabled' : '' ?>><?= !empty($preview['errors']) ? 'Confirmer les éléments valides' : 'Confirmer l’import' ?></button>
             <button class="button secondary" type="submit" name="editorial_action" value="cancel">Annuler</button>
         </form>
-        <?php if (!empty($preview['errors'])): ?><h3>Erreurs à corriger</h3><ul><?php foreach ($preview['errors'] as $previewError): ?><li><?= htmlspecialchars($previewError) ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if (!empty($preview['errors'])): ?><h3>Éléments ignorés ou à corriger</h3><ul><?php foreach ($preview['errors'] as $previewError): ?><li><?= htmlspecialchars($previewError) ?></li><?php endforeach; ?></ul><?php endif; ?>
         <?php endif; ?>
     <?php else: ?><p>Aucun calendrier disponible pour ce projet et ce mois.</p><?php endif; ?>
 </section>

@@ -638,6 +638,42 @@ class CalendrierModel extends Model {
         return $this->getDeliverableWorkspace($deliverableId, $currentUser);
     }
 
+    /** Full task context for a manager-authorized editorial import, independent of task assignee filters. */
+    public function getEditorialImportWorkspace($deliverableId) {
+        $workspace = $this->getDeliverableWorkspace((int)$deliverableId);
+        if (!$workspace) return null;
+        if (!AgencyAccessPolicy::canAccessRecord('projets', $workspace, 'content')) {
+            throw new DomainException('Accès refusé au livrable pour cet espace.');
+        }
+        return $workspace;
+    }
+
+    /** Return a reason only when a new brief cannot satisfy the brief-to-content FK. */
+    public function getBriefInitializationPrerequisite(int $deliverableId): ?string {
+        $context = $this->getDeliverableBriefContext($deliverableId);
+        if (!$context) return 'Contexte du livrable introuvable.';
+        if ((int)($context['brief_contenu_id'] ?? 0) > 0 || (int)($context['linked_contenu_id'] ?? 0) > 0) return null;
+        $campaignId = (int)($context['campagne_id'] ?? 0);
+        $type = (string)($context['type_livrable'] ?? '') === 'Video' ? 'Video' : 'Visuel';
+        if ($campaignId > 0) {
+            $matched = $this->db->prepare('SELECT id FROM contenus WHERE campagne_id=:campaign AND type=:type ORDER BY id ASC LIMIT 1');
+            $matched->execute(['campaign'=>$campaignId,'type'=>$type]);
+            if ((int)$matched->fetchColumn() > 0) return null;
+        }
+        $personaId = (int)($context['persona_id_context'] ?? 0);
+        if ($personaId <= 0 && $campaignId > 0) {
+            $campaign = $this->db->prepare('SELECT persona_cible FROM campagnes WHERE id=:id LIMIT 1');
+            $campaign->execute(['id'=>$campaignId]);
+            $personaId = (int)$campaign->fetchColumn();
+        }
+        if ($personaId <= 0) {
+            $persona = $this->db->prepare('SELECT id FROM personas WHERE client_id=:client ORDER BY id ASC LIMIT 1');
+            $persona->execute(['client'=>(int)($context['client_id'] ?? 0)]);
+            $personaId = (int)$persona->fetchColumn();
+        }
+        return $personaId > 0 ? null : 'Aucun persona n’est configuré; le brief ne peut pas être initialisé sans créer le contenu lié.';
+    }
+
     public function saveContentWorkspace($deliverableId, array $monthlyPayload, array $contentPayload) {
         $workspace = $this->getDeliverableWorkspace($deliverableId);
         if (!$workspace) {
