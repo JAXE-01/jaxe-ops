@@ -1,7 +1,7 @@
 # Lots 21 à 23 — recette et conception
 
 **Branche :** `codex/strax-v3.0-refonte-ux`  
-**État au 15 décembre 2026 :** contrôles statiques et isolés effectués; parcours MySQL multi-tenant non certifiés faute de serveur local disponible.
+**État au 15 décembre 2026 :** contrôles statiques et isolés effectués; parcours MySQL multi-tenant non certifiés. Le service 3306 est arrêté. Une copie temporaire sur 3307 n’a pas chargé les tables système `mysql.plugin`/`mysql.servers`; elle a été arrêtée puis supprimée, sans démarrer ni modifier le datadir d’origine.
 
 ## Lot 21 — Utilisateurs, équipe, accès et réglages
 
@@ -78,4 +78,4 @@ Règles par domaine : éditorial par IDs livrable/calendrier; client par référ
 
 ### Vérifications restantes
 
-MySQL de recette indisponible sur `127.0.0.1:3306`; la migration des contacts n’a pas été appliquée dans une base de recette ici. Aucun envoi SMTP/Slack réel ni aucune modification de données Dolibarr n’a été fait pendant cette passe.
+MySQL de recette indisponible sur `127.0.0.1:3306`; la migration des contacts n’a pas été appliquée dans une base de recette ici. La copie isolée n’a pas pu démarrer complètement à cause de ses tables système MariaDB; ne pas appliquer une migration ou retenter sur le datadir original tant que ce démarrage n’est pas réparé. Aucun envoi SMTP/Slack réel ni aucune modification de données Dolibarr n’a été fait pendant cette passe.
