@@ -642,7 +642,10 @@ class CalendrierModel extends Model {
     public function getEditorialImportWorkspace($deliverableId) {
         $workspace = $this->getDeliverableWorkspace((int)$deliverableId);
         if (!$workspace) return null;
-        if (!AgencyAccessPolicy::canAccessRecord('projets', $workspace, 'content')) {
+        $projectAccess = $this->db->prepare('SELECT p.*, c.tenant_id, c.organization_id FROM projets p JOIN clients c ON c.id=p.client_id WHERE p.id=:id LIMIT 1');
+        $projectAccess->execute(['id' => (int) $workspace['projet_id']]);
+        $projectRecord = $projectAccess->fetch(PDO::FETCH_ASSOC) ?: null;
+        if (!AgencyAccessPolicy::canAccessRecord('projets', $projectRecord, 'content')) {
             throw new DomainException('Accès refusé au livrable pour cet espace.');
         }
         return $workspace;
