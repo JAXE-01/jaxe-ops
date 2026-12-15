@@ -26,7 +26,7 @@ Aider à repérer les formats, réseaux, jours, heures et périodes qui fonction
 
 ## État actuel
 
-Le code des lots 3 à 5 est local et prêt à être commité/poussé après vérification finale. Le commit des lots 1–2 existe déjà sur la branche distante. Aucun schéma ou migration de base n’a été ajouté.
+Les lots 3 à 5 sont poussés sur `codex/strax-v3.0-refonte-ux`, commit `7a9f801 Add client and cross-client publication patterns`, après le commit `a2bf446` des lots 1–2. Aucun schéma ou migration de base n’a été ajouté.
 
 ## Problèmes rencontrés
 
@@ -34,11 +34,11 @@ La recette des requêtes sur MySQL et le rendu dans le navigateur ne sont pas en
 
 ## Prochaine étape
 
-Vérifier syntaxe et diff, puis pousser les lots 3 à 5 sur la branche actuelle. Ensuite, effectuer une recette MySQL et une vérification navigateur avec plusieurs clients et profils autorisés.
+Effectuer une recette MySQL et une vérification navigateur avec plusieurs clients et profils autorisés. Vérifier les groupes sous-seuil, les heures de publication inconnues et les relevés J+7/J+30.
 
 ## Tests et vérifications
 
-- `php -l` sur le modèle, le contrôleur et la vue : **PASS** avant les dernières retouches documentaires/texte; à relancer avant livraison.
-- `git diff --check` : **PASS** avant les dernières retouches; à relancer.
+- `php -l` sur le modèle, le contrôleur et la vue : **PASS**.
+- `git diff --check` : **PASS** (avertissements de conversion LF/CRLF uniquement).
 - MySQL et navigateur : **NON RECETTÉS**.
 - Aucun envoi de publication réelle effectué.
