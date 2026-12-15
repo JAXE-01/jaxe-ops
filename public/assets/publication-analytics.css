@@ -1,0 +1,18 @@
+.publication-stats-dialog { width:min(820px,94vw); max-height:90vh; overflow:auto; padding:22px; border:1px solid var(--line,#dce5f0); border-radius:16px; background:var(--bg-panel,#fff); color:var(--text-primary,#172b45); box-shadow:0 24px 80px rgba(16,36,60,.28); }
+.publication-stats-dialog::backdrop { background:rgba(12,27,45,.62); }
+.publication-stats-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin:0 0 4px; }
+.publication-stats-head h2 { margin:3px 0 0; font-size:1.35rem; }
+.publication-stats-close { display:grid; place-items:center; width:42px; height:42px; border:1px solid var(--line,#dce5f0); border-radius:10px; background:var(--surface-raised,#fff); color:inherit; font-size:1.5rem; cursor:pointer; }
+.publication-stats-meta,.publication-stats-footnote { color:var(--text-muted,#5a6f84); font-size:.82rem; line-height:1.5; }
+.publication-stats-controls { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 14px; }
+.publication-stats-controls label { display:grid; gap:5px; font-size:.78rem; font-weight:700; }
+.publication-stats-controls select { min-height:42px; max-width:100%; padding:8px 10px; border:1px solid var(--line,#dce5f0); border-radius:9px; background:var(--surface-raised,#fff); color:inherit; font:inherit; }
+.publication-stats-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:0 0 12px; }
+.publication-stats-summary article { min-width:0; padding:11px; border:1px solid var(--line,#dce5f0); border-radius:10px; background:var(--surface-muted,#f4f7fa); }
+.publication-stats-summary span { display:block; color:var(--text-muted,#5a6f84); font-size:.72rem; }
+.publication-stats-summary strong { display:block; margin-top:4px; overflow-wrap:anywhere; font-size:1.05rem; }
+.publication-stats-chart-wrap { position:relative; min-height:220px; padding:10px; border:1px solid var(--line,#dce5f0); border-radius:12px; background:var(--surface-raised,#fff); }
+.publication-stats-chart { display:block; width:100%; height:auto; min-height:180px; overflow:visible; }
+.publication-stats-empty { position:absolute; inset:40% 12px auto; margin:0; text-align:center; color:var(--text-muted,#5a6f84); font-size:.9rem; }
+.publication-stats-footnote { margin-bottom:0; }
+@media(max-width:600px) { .publication-stats-dialog { padding:16px; } .publication-stats-controls { grid-template-columns:1fr; } .publication-stats-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } }

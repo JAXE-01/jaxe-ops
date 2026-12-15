@@ -134,6 +134,7 @@ function calendrier_task_status_label(array $task) {
         <div class="preview-modal-body" id="calendar-preview-body"></div>
     </div>
 </div>
+<?php require __DIR__ . '/publication-stats-modal.php'; ?>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {

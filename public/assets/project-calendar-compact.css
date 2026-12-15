@@ -1243,6 +1243,8 @@ html {
 .project-kanban-column.stage-validation { border-top-color: #d99521; }
 .project-kanban-column.stage-delivery,
 .project-kanban-column.stage-publication { border-top-color: #16866c; }
+.project-kanban-column.stage-scheduled { border-top-color: #447ab1; }
+.project-kanban-column.stage-published { border-top-color: #2f8a62; }
 .project-kanban-column.stage-correction { border-top-color: #c44343; }
 .project-kanban-column.stage-done { border-top-color: #65a783; }
 .project-content-card {
@@ -1265,6 +1267,12 @@ html {
   text-decoration: none;
   transition: box-shadow .15s ease, transform .15s ease;
 }
+.kanban-card-shell { position: relative; min-width: 0; margin-bottom: 8px; }
+.kanban-card-shell .project-content-card { margin-bottom: 0; }
+.kanban-card-stats { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 7px; border: 1px solid var(--border-default, #dce5f0); border-radius: 9px; background: rgba(255,255,255,.94); color: var(--accent-strong, #23537a); cursor: pointer; }
+.kanban-card-stats:hover { background: var(--surface-raised, #fff); color: var(--accent, #2f80c1); }
+.kanban-card-stats:focus-visible { outline: 3px solid var(--focus-ring, #2f80c1); outline-offset: 2px; }
+.kanban-card-stats svg { display:block; width:18px; height:18px; }
 .kanban-content-card:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(24, 48, 76, .1); }
 .kanban-content-card:focus-visible { outline: 3px solid var(--focus-ring, #2f80c1); outline-offset: 2px; }
 .project-kanban .kanban-content-card > strong { margin: 3px 10px 0; color: var(--text-primary, #172b45); font-size: 14px; line-height: 1.3; }
@@ -1288,6 +1296,12 @@ html {
 .project-content-card > a:not(.gallery-content-preview) { color: var(--accent-strong, #23537a); text-decoration: none; }
 .project-content-card > span,
 .project-content-card > small { color: var(--text-muted, #5a6f84); }
+.publication-calendar-item.status-scheduled { border-left: 3px solid #447ab1; }
+.publication-calendar-item.status-published { border-left: 3px solid #2f8a62; }
+.publication-calendar-item.status-partial,
+.publication-calendar-item.status-failed { border-left: 3px solid #d99521; }
+.publication-stats-trigger { justify-self:start; min-height:40px; padding:7px 11px; border:1px solid var(--border-default, #dce5f0); border-radius:9px; background:var(--surface-raised, #fff); color:var(--accent-strong, #23537a); font:inherit; cursor:pointer; }
+.publication-stats-trigger:hover { border-color:var(--accent, #2f80c1); }
 .project-deliverable-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));

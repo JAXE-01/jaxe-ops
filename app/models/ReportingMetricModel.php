@@ -288,6 +288,67 @@ class ReportingMetricModel extends Model {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function getDeliverablePublicationTimeline(int $deliverableId): array {
+        $scope = AgencyAccessPolicy::clientSqlScope('cl', 'analytics', 'publication_timeline');
+        $projectQuery = $this->db->prepare('SELECT p.id AS project_id, p.client_id, cl.tenant_id, cl.organization_id,
+                li.titre, ct.id AS content_id
+            FROM livrable_items li JOIN projets p ON p.id=li.projet_id
+            JOIN clients cl ON cl.id=p.client_id
+            LEFT JOIN contenus ct ON ct.livrable_item_id=li.id
+            WHERE li.id=:deliverable AND '.$scope['sql'].' LIMIT 1');
+        $projectQuery->execute(['deliverable'=>$deliverableId] + $scope['params']);
+        $context = $projectQuery->fetch(PDO::FETCH_ASSOC) ?: null;
+        if (!$context) throw new RuntimeException('Publication introuvable ou inaccessible.');
+        AgencyAccessPolicy::assertRecordCapability('projets', $context, 'analytics', false);
+
+        $metricColumns = 'rm.date_collecte,rm.collected_at,rm.impressions,rm.couverture,rm.vues,rm.likes,rm.commentaires,rm.partages,rm.clics,rm.ctr,rm.engagement_rate,rm.avg_watch_time,rm.sauvegardes,rm.abonnes_gagnes,rm.source';
+        $destinations = [];
+        if (!empty($context['content_id'])) {
+            $targetQuery = $this->db->prepare('SELECT spt.id,spt.provider,spt.status,spt.published_at,spt.external_post_url,
+                    sp.scheduled_at,sc.account_label
+                FROM social_publications sp JOIN social_publication_targets spt ON spt.publication_id=sp.id
+                JOIN social_connections sc ON sc.id=spt.connection_id
+                WHERE sp.content_id=:content AND sp.tenant_id=:tenant AND spt.status="Published"
+                  AND spt.remote_deleted_at IS NULL
+                ORDER BY spt.published_at ASC,spt.id ASC');
+            $targetQuery->execute(['content'=>(int)$context['content_id'],'tenant'=>TenantGuard::tenantId()]);
+            $targets = $targetQuery->fetchAll(PDO::FETCH_ASSOC);
+            $snapshotQuery = $this->db->prepare('SELECT '.$metricColumns.' FROM reporting_metrics rm
+                JOIN social_publication_targets published_target ON published_target.id=rm.social_target_id
+                WHERE rm.tenant_id=:tenant AND rm.social_target_id=:target AND rm.source="api"
+                  AND (published_target.published_at IS NULL OR rm.date_collecte>=DATE(published_target.published_at))
+                ORDER BY rm.date_collecte ASC,rm.id ASC');
+            foreach ($targets as $target) {
+                $snapshotQuery->execute(['tenant'=>TenantGuard::tenantId(),'target'=>(int)$target['id']]);
+                $destinations[] = [
+                    'key'=>'target-'.(int)$target['id'], 'provider'=>(string)$target['provider'],
+                    'label'=>trim((string)$target['account_label']) ?: ucfirst((string)$target['provider']),
+                    'status'=>(string)$target['status'], 'published_at'=>$target['published_at'],
+                    'url'=>$target['external_post_url'], 'source'=>'api', 'snapshots'=>$snapshotQuery->fetchAll(PDO::FETCH_ASSOC),
+                ];
+            }
+
+            $manualQuery = $this->db->prepare('SELECT '.$metricColumns.' ,rm.plateforme FROM reporting_metrics rm
+                WHERE rm.tenant_id=:tenant AND rm.contenu_id=:content AND rm.social_target_id IS NULL AND rm.source="manual"
+                  AND rm.date_collecte >= DATE(COALESCE((SELECT MIN(published_target.published_at) FROM social_publications published_social JOIN social_publication_targets published_target ON published_target.publication_id=published_social.id WHERE published_social.content_id=rm.contenu_id AND LOWER(published_target.provider)=LOWER(rm.plateforme) AND published_target.published_at IS NOT NULL),
+                      (SELECT MIN(legacy.date_publication) FROM calendrier_contenus legacy WHERE legacy.contenu_id=rm.contenu_id AND legacy.statut="Publie" AND legacy.date_publication IS NOT NULL),"1000-01-01"))
+                ORDER BY rm.plateforme ASC,rm.date_collecte ASC,rm.id ASC');
+            $manualQuery->execute(['tenant'=>TenantGuard::tenantId(),'content'=>(int)$context['content_id']]);
+            $manualByNetwork = [];
+            foreach ($manualQuery->fetchAll(PDO::FETCH_ASSOC) as $snapshot) {
+                $network = strtolower((string)($snapshot['plateforme'] ?? 'manuel'));
+                if (!isset($manualByNetwork[$network])) $manualByNetwork[$network] = [];
+                $manualByNetwork[$network][] = $snapshot;
+            }
+            foreach ($manualByNetwork as $network=>$snapshots) {
+                $destinations[] = ['key'=>'manual-'.$network,'provider'=>$network,'label'=>ucfirst($network).' · saisie manuelle',
+                    'status'=>'Published','published_at'=>null,'url'=>null,'source'=>'manual','snapshots'=>$snapshots];
+            }
+        }
+
+        return ['title'=>(string)($context['titre'] ?? 'Publication'),'destinations'=>$destinations];
+    }
+
     private function publicationDateSql(string $alias = 'rm'): string {
         return 'DATE(COALESCE((SELECT spt.published_at FROM social_publication_targets spt WHERE spt.id='.$alias.'.social_target_id), (SELECT MAX(cc.date_publication) FROM calendrier_contenus cc WHERE cc.contenu_id='.$alias.'.contenu_id AND cc.statut="Publie" AND cc.date_publication IS NOT NULL)))';
     }

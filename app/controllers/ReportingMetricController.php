@@ -70,6 +70,20 @@ class ReportingMetricController extends Controller {
         ]);
     }
 
+    public function publicationTimeline($deliverableId): void {
+        $this->requirePermission('reporting.view');
+        $deliverableId = (int) $deliverableId;
+        if ($deliverableId <= 0) $this->respondJson(['ok'=>false,'message'=>'Publication introuvable.'],404);
+        try {
+            $timeline = $this->reportingMetricModel->getDeliverablePublicationTimeline($deliverableId);
+            $this->respondJson(['ok'=>true,'timeline'=>$timeline]);
+        } catch (Throwable $exception) {
+            $message = strtolower($exception->getMessage());
+            $status = (strpos($message, 'inaccessible') !== false || strpos($message, 'acces requis') !== false) ? 403 : 500;
+            $this->respondJson(['ok'=>false,'message'=>$status === 403 ? 'Accès aux statistiques non autorisé.' : 'Impossible de charger les statistiques pour le moment.'], $status);
+        }
+    }
+
     public function collectSocialMetrics(): void {
         if(!$this->isPost()){http_response_code(405);return;}
         $this->requirePermission('publishing.manage');

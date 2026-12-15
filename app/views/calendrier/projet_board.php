@@ -10,6 +10,7 @@ $showAllPipelineStages = !empty($showAllPipelineStages);
 $boardReassignmentOptions = is_array($boardReassignmentOptions ?? null) ? $boardReassignmentOptions : [];
 $boardCanManageAsCC = !empty($boardCanManageAsCC);
 $boardCurrentUserId = (int) ($boardCurrentUserId ?? 0);
+$canViewProjectResults = !empty($canViewProjectResults);
 $focusedDeliverableId = (int) ($_GET['focus_deliverable'] ?? 0);
 $activeContentView = in_array((string) ($_GET['view'] ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) $_GET['view'] : (in_array((string) ($activeProjectView ?? $defaultProjectView ?? ''), ['list', 'kanban', 'gallery'], true) ? (string) ($activeProjectView ?? $defaultProjectView) : 'kanban');
 $currentReturn = route_url('/calendrier/projet/' . $project['id']) . '?' . http_build_query(array_filter([
@@ -508,15 +509,24 @@ if ($deliverableType === 'Video') {
         $viewDeliverables = (array) ($plan['deliverables'] ?? []);
         $deliveryOnly = ($project['mode_livraison'] ?? 'publication') === 'fichiers';
         $kanbanStages = ['À démarrer' => [], 'Brief / script' => [], 'Production' => [], 'Validation' => []];
-        $kanbanStages[$deliveryOnly ? 'Livraison' : 'Publication'] = [];
-        if (!$deliveryOnly) $kanbanStages['Corrections'] = [];
-        $kanbanStages['Terminé'] = [];
+        if ($deliveryOnly) {
+            $kanbanStages['Livraison'] = [];
+            $kanbanStages['Terminé'] = [];
+        } else {
+            $kanbanStages['Programmé'] = [];
+            $kanbanStages['Publication'] = [];
+            $kanbanStages['Corrections'] = [];
+            $kanbanStages['Publié'] = [];
+        }
         foreach ($viewDeliverables as $viewDeliverable) {
+            $tracking = (array) ($viewDeliverable['publication_tracking'] ?? []);
             $nextTask = null;
             foreach ((array) ($viewDeliverable['tasks'] ?? []) as $viewTask) {
                 if ((string) ($viewTask['statut'] ?? '') !== 'Terminee') { $nextTask = $viewTask; break; }
             }
-            if (!$nextTask) { $column = 'Terminé'; }
+            if (!$deliveryOnly && ($tracking['state'] ?? '') === 'published') { $column = 'Publié'; }
+            elseif (!$deliveryOnly && ($tracking['state'] ?? '') === 'scheduled') { $column = 'Programmé'; }
+            elseif (!$nextTask) { $column = $deliveryOnly ? 'Terminé' : 'Publication'; }
             elseif ((string) ($nextTask['statut'] ?? '') === 'Annulee') { $column = 'Corrections'; }
             else {
                 $nextType = (string) ($nextTask['type_tache'] ?? '');
@@ -527,20 +537,23 @@ if ($deliverableType === 'Video') {
                 elseif (in_array($nextType, ['Publication', 'Collecte KPI'], true)) $column = 'Publication';
                 else $column = 'À démarrer';
             }
-            $kanbanStages[$column][] = ['deliverable' => $viewDeliverable, 'next_task' => $nextTask];
+            $kanbanStages[$column][] = ['deliverable' => $viewDeliverable, 'next_task' => $nextTask, 'tracking' => $tracking];
         }
         ?>
         <section class="project-view-panel project-kanban" data-project-view-panel="kanban" aria-label="Contenus par étape" <?= $activeContentView !== 'kanban' ? 'hidden' : '' ?>>
             <?php foreach ($kanbanStages as $column => $cards): ?>
-                <?php $stageClass = ['À démarrer' => 'start', 'Brief / script' => 'brief', 'Production' => 'production', 'Validation' => 'validation', 'Livraison' => 'delivery', 'Publication' => 'publication', 'Corrections' => 'correction', 'Terminé' => 'done'][$column] ?? 'start'; ?>
+                <?php $stageClass = ['À démarrer' => 'start', 'Brief / script' => 'brief', 'Production' => 'production', 'Validation' => 'validation', 'Livraison' => 'delivery', 'Publication' => 'publication', 'Programmé' => 'scheduled', 'Corrections' => 'correction', 'Publié' => 'published', 'Terminé' => 'done'][$column] ?? 'start'; ?>
                 <section class="project-kanban-column stage-<?= htmlspecialchars($stageClass) ?>"><h3><?= htmlspecialchars($column) ?><span><?= count($cards) ?></span></h3>
-                    <?php foreach ($cards as $card): $item = $card['deliverable']; $nextTask = $card['next_task']; $preview = null; foreach ((array) ($item['preview_files'] ?? []) as $previewFile) { if (($previewFile['kind'] ?? '') === 'image') { $preview = $previewFile; break; } } $cardUrl = $nextTask ? route_url('/calendrier/task/' . (int) $nextTask['id']) : route_url('/calendrier/contenu/' . (int) $item['id']); ?>
-                        <a class="project-content-card kanban-content-card" href="<?= htmlspecialchars($cardUrl) ?>" aria-label="Ouvrir <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'la fiche')) ?> pour <?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?>">
+                    <?php foreach ($cards as $card): $item = $card['deliverable']; $nextTask = $card['next_task']; $tracking = (array) ($card['tracking'] ?? []); $preview = null; foreach ((array) ($item['preview_files'] ?? []) as $previewFile) { if (($previewFile['kind'] ?? '') === 'image') { $preview = $previewFile; break; } } $cardTask = $nextTask; if (($tracking['state'] ?? '') === 'scheduled') { foreach ((array) ($item['tasks'] ?? []) as $candidateTask) { if (($candidateTask['type_tache'] ?? '') === 'Publication') { $cardTask = $candidateTask; break; } } } $cardUrl = ($tracking['state'] ?? '') === 'published' ? route_url('/calendrier/contenu/' . (int) $item['id']) : ($cardTask ? route_url('/calendrier/task/' . (int) $cardTask['id']) : route_url('/calendrier/contenu/' . (int) $item['id'])); ?>
+                        <div class="kanban-card-shell">
+                        <a class="project-content-card kanban-content-card" href="<?= htmlspecialchars($cardUrl) ?>" aria-label="Ouvrir <?= htmlspecialchars((string) ($cardTask['type_tache'] ?? 'la fiche')) ?> pour <?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?>">
                             <?php if ($preview): ?><span class="kanban-card-preview"><img src="<?= htmlspecialchars(upload_url((string) $preview['path'])) ?>" alt="" loading="lazy"></span><?php else: ?><span class="kanban-card-preview kanban-card-placeholder" aria-hidden="true">▧</span><?php endif; ?>
                             <strong><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></strong>
                             <span class="kanban-card-date"><?= htmlspecialchars(!empty($item['date_prevue']) ? date('d/m/Y', strtotime((string) $item['date_prevue'])) : 'Date à définir') ?></span>
-                            <?php if ($nextTask && (string) ($nextTask['statut'] ?? '') === 'Bloquee'): ?><span class="kanban-card-state">Bloquée · <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php elseif ($nextTask && (string) ($nextTask['statut'] ?? '') === 'Annulee'): ?><span class="kanban-card-state">Correction · <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php elseif ($nextTask): ?><span class="kanban-card-state"><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php else: ?><span class="kanban-card-state">Terminé</span><?php endif; ?>
+                            <?php if (($tracking['state'] ?? '') === 'published'): ?><span class="kanban-card-state">Publié<?= !empty($tracking['published_at']) ? ' · ' . htmlspecialchars(date('d/m/Y', strtotime((string) $tracking['published_at']))) : '' ?></span><?php elseif (($tracking['state'] ?? '') === 'scheduled'): ?><span class="kanban-card-state">Programmé<?= !empty($tracking['scheduled_at']) ? ' · ' . htmlspecialchars(date('d/m/Y H:i', strtotime((string) $tracking['scheduled_at']))) : '' ?></span><?php elseif (($tracking['state'] ?? '') === 'partial'): ?><span class="kanban-card-state">Publication partielle · <?= (int) ($tracking['published_count'] ?? 0) ?>/<?= (int) ($tracking['target_count'] ?? 0) ?></span><?php elseif (($tracking['state'] ?? '') === 'failed'): ?><span class="kanban-card-state">Publication en échec · à vérifier</span><?php elseif ($nextTask && (string) ($nextTask['statut'] ?? '') === 'Bloquee'): ?><span class="kanban-card-state">Bloquée · <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php elseif ($nextTask && (string) ($nextTask['statut'] ?? '') === 'Annulee'): ?><span class="kanban-card-state">Correction · <?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php elseif ($nextTask): ?><span class="kanban-card-state"><?= htmlspecialchars((string) ($nextTask['type_tache'] ?? 'Étape')) ?></span><?php else: ?><span class="kanban-card-state">Terminé</span><?php endif; ?>
                         </a>
+                        <?php if (!$deliveryOnly && $canViewProjectResults && !empty($tracking['published_count'])): ?><button class="kanban-card-stats" type="button" data-publication-stats data-stats-url="<?= htmlspecialchars(route_url('/reporting-metric/publicationTimeline/' . (int) $item['id'])) ?>" data-title="<?= htmlspecialchars((string) ($item['titre'] ?? 'Publication')) ?>" aria-label="Voir les statistiques de <?= htmlspecialchars((string) ($item['titre'] ?? 'la publication')) ?>" title="Statistiques de la publication"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 15l4-4 3 2 5-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><?php endif; ?>
+                        </div>
                     <?php endforeach; ?>
                     <?php if (!$cards): ?><p class="mini-text">Aucun contenu</p><?php endif; ?>
                 </section>

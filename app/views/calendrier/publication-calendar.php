@@ -115,10 +115,13 @@ function publication_board_row_url($baseUrl, $deliverableId) {
             $inCurrentMonth = $cursor->format('Y-m') === $monthStart->format('Y-m');
             $dayItems = (array) ($itemsByDate[$dateKey] ?? []);
             $dayReminders = (array) ($calendarRemindersByDate[$dateKey] ?? []);
+            $dayStates = array_map(static function ($item) { return (string) (($item['publication_tracking']['state'] ?? '')); }, $dayItems);
+            $hasPublishedItems = in_array('published', $dayStates, true);
+            $hasScheduledItems = in_array('scheduled', $dayStates, true);
             $dayTypes = array_values(array_unique(array_map(static fn($item) => (string) ($item['type_livrable'] ?? ''), $dayItems)));
             $dayChannels = array_values(array_unique(array_map(static fn($item) => (string) ($item['canal'] ?? ''), $dayItems)));
         ?>
-            <button type="button" class="publication-day-card<?= $inCurrentMonth ? '' : ' is-outside-month' ?><?= $dayReminders ? ' has-calendar-reminder' : '' ?>" data-day-open="<?= htmlspecialchars($dateKey) ?>" data-has-reminder="<?= $dayReminders ? '1' : '0' ?>" data-items="<?= htmlspecialchars((string) json_encode(array_map(static fn($item) => ['type' => (string) ($item['type_livrable'] ?? ''), 'channel' => (string) ($item['canal'] ?? '')], $dayItems), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
+            <button type="button" class="publication-day-card<?= $inCurrentMonth ? '' : ' is-outside-month' ?><?= $dayReminders ? ' has-calendar-reminder' : '' ?><?= $hasPublishedItems ? ' has-publication-published' : '' ?><?= $hasScheduledItems ? ' has-publication-scheduled' : '' ?>" data-day-open="<?= htmlspecialchars($dateKey) ?>" data-has-reminder="<?= $dayReminders ? '1' : '0' ?>" data-items="<?= htmlspecialchars((string) json_encode(array_map(static fn($item) => ['type' => (string) ($item['type_livrable'] ?? ''), 'channel' => (string) ($item['canal'] ?? '')], $dayItems), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
                 <span class="detail-label"><?= htmlspecialchars($cursor->format('d/m/Y')) ?></span>
                 <?php foreach ($dayReminders as $reminder): ?><span class="publication-calendar-reminder" title="<?= htmlspecialchars((string) ($reminder['source'] ?? 'Repère éditorial')) ?>"><i class="calendar-event-swatch reminder"></i><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?></span><?php endforeach; ?>
                 <?php if ($event): ?>
@@ -143,9 +146,10 @@ function publication_board_row_url($baseUrl, $deliverableId) {
             <section class="publication-calendar-list-day" data-has-reminder="<?= $dayReminders ? '1' : '0' ?>"><h3><?= htmlspecialchars(date('l d/m/Y', strtotime((string) $dateKey))) ?></h3>
             <?php foreach ($dayReminders as $reminder): ?><p class="publication-calendar-reminder"><i class="calendar-event-swatch reminder"></i><?= htmlspecialchars((string) ($reminder['label'] ?? 'Temps fort')) ?> · repère non programmé</p><?php endforeach; ?>
             <div class="file-list">
-                <?php foreach ($dayItems as $item): ?><article class="detail-card" data-publication-item data-type="<?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?>" data-channel="<?= htmlspecialchars((string) ($item['canal'] ?? '')) ?>">
+                <?php foreach ($dayItems as $item): $tracking = (array) ($item['publication_tracking'] ?? []); ?><article class="detail-card publication-calendar-item status-<?= htmlspecialchars((string) ($tracking['state'] ?? 'planned')) ?>" data-publication-item data-type="<?= htmlspecialchars((string) ($item['type_livrable'] ?? '')) ?>" data-channel="<?= htmlspecialchars((string) ($item['canal'] ?? '')) ?>">
                     <span class="detail-label"><?= htmlspecialchars((string) ($item['type_livrable'] ?? 'Contenu')) ?> · <?= htmlspecialchars((string) ($item['canal'] ?? 'Canal')) ?></span><div class="detail-value"><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></div>
-                    <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date programmée : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
+                    <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date prévue : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?> · État : <?= htmlspecialchars(['scheduled'=>'Programmé','published'=>'Publié','partial'=>'Partiel','failed'=>'Échec'][$tracking['state'] ?? ''] ?? 'À publier') ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
+                    <?php if ($canViewProjectResults && !empty($tracking['published_count'])): ?><button class="publication-stats-trigger" type="button" data-publication-stats data-stats-url="<?= htmlspecialchars(route_url('/reporting-metric/publicationTimeline/' . (int) ($item['deliverable_id'] ?? 0))) ?>" data-title="<?= htmlspecialchars((string) ($item['titre'] ?? 'Publication')) ?>" aria-label="Voir les statistiques de <?= htmlspecialchars((string) ($item['titre'] ?? 'la publication')) ?>">Statistiques <span aria-hidden="true">↗</span></button><?php endif; ?>
                     <a class="button secondary" href="<?= htmlspecialchars(publication_board_row_url($projectBoardUrl, (int) ($item['deliverable_id'] ?? 0))) ?>">Ouvrir le contenu</a>
                 </article><?php endforeach; ?>
             </div></section>
@@ -167,6 +171,7 @@ function publication_board_row_url($baseUrl, $deliverableId) {
 <template id="publication-day-empty-template">
     <p class="mini-text">Aucun contenu planifie sur cette date.</p>
 </template>
+<?php require __DIR__ . '/publication-stats-modal.php'; ?>
 
 <?php
 $cursor = clone $calendarStart;
@@ -186,11 +191,12 @@ while ($cursor <= $calendarEnd):
                 <p class="mini-text">Aucun contenu planifie sur cette date.</p>
             <?php else: ?>
                 <div class="file-list">
-                    <?php foreach ($items as $item): ?>
-                        <article class="detail-card">
+                    <?php foreach ($items as $item): $tracking = (array) ($item['publication_tracking'] ?? []); ?>
+                        <article class="detail-card publication-calendar-item status-<?= htmlspecialchars((string) ($tracking['state'] ?? 'planned')) ?>">
                             <span class="detail-label"><?= htmlspecialchars((string) ($item['type_livrable'] ?? 'Contenu')) ?> · <?= htmlspecialchars((string) ($item['canal'] ?? 'Canal')) ?></span>
                             <div class="detail-value"><?= htmlspecialchars((string) ($item['titre'] ?? 'Contenu')) ?></div>
-                            <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date programmée : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
+                            <p class="mini-text">Échéance de production : <?= htmlspecialchars((string) ($item['echeance_production'] ?? 'Non définie')) ?> · Date prévue : <?= htmlspecialchars((string) ($item['date_prevue'] ?? '')) ?> · État : <?= htmlspecialchars(['scheduled'=>'Programmé','published'=>'Publié','partial'=>'Partiel','failed'=>'Échec'][$tracking['state'] ?? ''] ?? 'À publier') ?><?php if (!empty($item['date_publication_reelle'])): ?> · Date réelle : <?= htmlspecialchars((string) $item['date_publication_reelle']) ?><?php else: ?> · Date réelle : en attente<?php endif; ?></p>
+                            <?php if ($canViewProjectResults && !empty($tracking['published_count'])): ?><button class="publication-stats-trigger" type="button" data-publication-stats data-stats-url="<?= htmlspecialchars(route_url('/reporting-metric/publicationTimeline/' . (int) ($item['deliverable_id'] ?? 0))) ?>" data-title="<?= htmlspecialchars((string) ($item['titre'] ?? 'Publication')) ?>" aria-label="Voir les statistiques de <?= htmlspecialchars((string) ($item['titre'] ?? 'la publication')) ?>">Statistiques <span aria-hidden="true">↗</span></button><?php endif; ?>
                             <div class="chips-row">
                                 <a class="button secondary" href="<?= htmlspecialchars(publication_board_row_url($projectBoardUrl, (int) ($item['deliverable_id'] ?? 0))) ?>">Voir dans le calendrier principal</a>
                             </div>
@@ -234,7 +240,12 @@ endwhile;
 .calendar-month-reminders small{font-size:.75rem;color:#6c7c92}
 .publication-calendar-filters{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}.publication-calendar-filters .field{min-width:min(220px,100%)}
 .publication-calendar-list{display:grid;gap:14px}.publication-calendar-list-day h3{margin:0 0 8px}.publication-calendar-list .file-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.publication-calendar-list .detail-card{display:grid;gap:8px}
+.publication-calendar-item.status-scheduled{border-left:3px solid #447ab1}.publication-calendar-item.status-published{border-left:3px solid #2f8a62}.publication-calendar-item.status-partial,.publication-calendar-item.status-failed{border-left:3px solid #d99521}
+.publication-stats-trigger{justify-self:start;min-height:40px;padding:7px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg-panel);color:var(--accent-strong);font:inherit;cursor:pointer}
 .publication-day-card.has-calendar-reminder{border-color:#e1a64f;background:#fffdf7}
+.publication-day-card.has-publication-scheduled:not(.has-publication-published){border-color:#7ba7d4;background:#eff6fd}
+.publication-day-card.has-publication-published{border-color:#8dcfaf;background:#eff9f3}
+.publication-day-card.has-publication-published.has-publication-scheduled{box-shadow:inset 0 -3px 0 #7ba7d4}
 .publication-month-grid.is-week-view{grid-template-rows:auto}.publication-month-grid.is-week-view .publication-day-card{min-height:200px}
 .publication-day-card[hidden],[data-publication-item][hidden],.publication-calendar-list-day[hidden]{display:none!important}
 .publication-weekdays {

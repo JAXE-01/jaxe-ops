@@ -1668,7 +1668,63 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
               AND li.date_prevue <> ''
             ORDER BY li.date_prevue ASC, li.numero_ordre ASC, li.id ASC");
         $stmt->execute(['plan_id' => (int) $planId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($items as &$item) {
+            $item['publication_tracking'] = $this->getDeliverablePublicationTracking((int) ($item['deliverable_id'] ?? 0));
+        }
+        unset($item);
+        return $items;
+    }
+
+    private function getDeliverablePublicationTracking(int $deliverableId): array {
+        if ($deliverableId <= 0) return [];
+        try {
+            $stmt = $this->db->prepare("SELECT
+                    COUNT(CASE WHEN spt.status <> 'Cancelled' THEN 1 END) AS target_count,
+                    SUM(CASE WHEN spt.status = 'Published' AND spt.remote_deleted_at IS NULL THEN 1 ELSE 0 END) AS published_count,
+                    SUM(CASE WHEN spt.status IN ('Queued','Retrying','Processing') THEN 1 ELSE 0 END) AS queued_count,
+                    SUM(CASE WHEN spt.status = 'Failed' THEN 1 ELSE 0 END) AS failed_count,
+                    MAX(spt.published_at) AS last_published_at,
+                    MAX(sp.scheduled_at) AS scheduled_at
+                FROM contenus ct
+                JOIN social_publications sp ON sp.content_id = ct.id
+                JOIN social_publication_targets spt ON spt.publication_id = sp.id
+                WHERE ct.livrable_item_id = :deliverable");
+            $stmt->execute(['deliverable' => $deliverableId]);
+            $social = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $targets = (int) ($social['target_count'] ?? 0);
+            $published = (int) ($social['published_count'] ?? 0);
+            $queued = (int) ($social['queued_count'] ?? 0);
+            $failed = (int) ($social['failed_count'] ?? 0);
+            if ($targets > 0) {
+                if ($published > 0 && $published >= $targets) $state = 'published';
+                elseif ($published > 0) $state = 'partial';
+                elseif ($failed > 0) $state = 'failed';
+                elseif ($queued > 0) $state = 'scheduled';
+                else $state = 'pending';
+                return ['state' => $state, 'target_count' => $targets, 'published_count' => $published,
+                    'queued_count' => $queued, 'failed_count' => $failed,
+                    'published_at' => $social['last_published_at'] ?? null, 'scheduled_at' => $social['scheduled_at'] ?? null];
+            }
+        } catch (Throwable $exception) {
+            // Les installations sans connecteurs sociaux restent utilisables avant migration.
+        }
+
+        try {
+            $legacy = $this->db->prepare("SELECT
+                    SUM(CASE WHEN cc.statut = 'Publie' THEN 1 ELSE 0 END) AS published_count,
+                    SUM(CASE WHEN cc.statut IN ('Planifie','Planifié','Programmé','Programme','Scheduled') THEN 1 ELSE 0 END) AS queued_count,
+                    MAX(cc.date_publication) AS published_at
+                FROM contenus ct JOIN calendrier_contenus cc ON cc.contenu_id = ct.id
+                WHERE ct.livrable_item_id = :deliverable");
+            $legacy->execute(['deliverable' => $deliverableId]);
+            $row = $legacy->fetch(PDO::FETCH_ASSOC) ?: [];
+            if ((int) ($row['published_count'] ?? 0) > 0) return ['state' => 'published', 'target_count' => 1, 'published_count' => 1, 'published_at' => $row['published_at'] ?? null];
+            if ((int) ($row['queued_count'] ?? 0) > 0) return ['state' => 'scheduled', 'target_count' => 1, 'published_count' => 0];
+        } catch (Throwable $exception) {
+            // Le suivi historique peut être absent sur les installations neuves.
+        }
+        return [];
     }
 
     public function moveDeliverablePublicationDate($deliverableId, $newDate) {
@@ -2958,6 +3014,7 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
             $deliverable['progress'] = $this->buildDeliverableProgress($deliverable['tasks']);
             $deliverable['missing_assets'] = $this->buildMissingAssetSummary($deliverable, $assetFiles);
             $deliverable['content_ready'] = $this->isContentReady($deliverable);
+            $deliverable['publication_tracking'] = $this->getDeliverablePublicationTracking((int) $deliverable['id']);
         }
 
         if (UserScope::isScopedOperationalUser($currentUser)) {

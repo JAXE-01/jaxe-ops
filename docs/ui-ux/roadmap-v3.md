@@ -102,3 +102,9 @@ Chaque lot comprend d’abord l’audit et les critères d’acceptation, puis l
 - Éviter des relances client illimitées : cadence configurable, propriétaire, suspension et arrêt automatiques requis.
 - La création des demandes client et l’automatisation marketing GRC sont des modules distincts; le centre d’aide ne doit pas exposer des échanges confidentiels à tous les membres.
 - Toute administration SaaS et consultation client doit être auditée au niveau serveur et isolée par tenant.
+
+## Analytique de publication — lots 1 et 2
+
+- **Lot 1 :** état éditorial différencié « Programmé » et « Publié », avec un état Publication conservé pour les envois partiels/à reprendre. L’étape Published n’est retenue que lorsque toutes les destinations encore actives ont confirmé la publication; le parcours livraison de fichiers reste indépendant. La collecte quotidienne existante traite maintenant en priorité les destinations les moins récemment tentées et ignore celles déjà relevées dans la journée.
+- **Lot 2 :** depuis une publication confirmée du Kanban ou du calendrier, ouverture d’une fenêtre de statistiques filtrable par destination et KPI. Les compteurs proposent valeur cumulée et variation depuis le relevé précédent; les taux restent des valeurs relevées. Les courbes journalières commencent à la date de publication et les absences de données restent distinctes de zéro. Le contrôle serveur `reporting.view` et le périmètre analytics tenant/agence s’appliquent.
+- **Recette :** lint PHP, syntaxe JavaScript et `git diff --check` passés. Recette MySQL multi-destinations et contrôle visuel navigateur à effectuer; aucun envoi réel n’a été lancé.

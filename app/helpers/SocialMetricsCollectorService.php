@@ -94,12 +94,34 @@ class SocialMetricsCollectorService {
             JOIN social_publications p ON p.id=t.publication_id
             WHERE p.tenant_id=:tenant AND t.status="Published" AND t.remote_deleted_at IS NULL
               AND t.provider IN ("facebook","instagram","linkedin","youtube","tiktok")
-            ORDER BY COALESCE(t.published_at,t.updated_at) DESC LIMIT '.$limit);
+              AND NOT EXISTS (SELECT 1 FROM reporting_metrics todays WHERE todays.social_target_id=t.id
+                AND todays.tenant_id=p.tenant_id AND todays.source="api" AND todays.date_collecte=CURDATE())
+            ORDER BY COALESCE((SELECT MAX(attempt.created_at) FROM social_publication_events attempt
+                WHERE attempt.target_id=t.id AND attempt.event_type IN ("metrics_collected","metrics_collection_failed")),
+                "1970-01-01 00:00:00") ASC, COALESCE(t.published_at,t.updated_at) ASC, t.id ASC LIMIT '.$limit);
         $stmt->execute(['tenant' => $tenantId]);
         $result = ['collected' => 0, 'failed' => 0, 'errors' => []];
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $targetId) {
             try { $this->collectTarget((int)$targetId, $tenantId, $userId); $result['collected']++; }
-            catch (Throwable $exception) { $result['failed']++; $result['errors'][] = $exception->getMessage(); }
+            catch (Throwable $exception) {
+                $result['failed']++;
+                $result['errors'][] = $exception->getMessage();
+                try {
+                    $failedTarget = $this->db->prepare('SELECT t.publication_id FROM social_publication_targets t JOIN social_publications p ON p.id=t.publication_id WHERE t.id=:target AND p.tenant_id=:tenant LIMIT 1');
+                    $failedTarget->execute(['target'=>(int)$targetId,'tenant'=>$tenantId]);
+                    $publicationId = (int)$failedTarget->fetchColumn();
+                    if ($publicationId > 0) {
+                        $event = $this->db->prepare('INSERT INTO social_publication_events
+                            (tenant_id,publication_id,target_id,event_type,status,message,payload_json,created_by)
+                            VALUES (:tenant,:publication,:target,"metrics_collection_failed","Failed",:message,:payload,:user)');
+                        $event->execute(['tenant'=>$tenantId,'publication'=>$publicationId,'target'=>(int)$targetId,
+                            'message'=>mb_strimwidth($exception->getMessage(),0,1000),
+                            'payload'=>json_encode(['retryable'=>true],JSON_UNESCAPED_UNICODE),'user'=>$userId]);
+                    }
+                } catch (Throwable $loggingException) {
+                    // Une indisponibilité du journal ne doit pas arrêter les autres publications.
+                }
+            }
         }
         return $result;
     }
