@@ -96,6 +96,7 @@ $statusLabel = static function ($status) {
                             <span class="status-badge status-bloquee">Bloquée</span>
                             <span>Responsable : <?= $h($owner) ?></span>
                             <span>Échéance : <?= $h($due) ?></span>
+                            <a class="work-open-label" href="<?= $h(route_url('/calendrier/task/' . (int) $task['id'])) ?>" aria-label="Voir le motif de blocage pour <?= $h($taskLabel) ?>">Voir le blocage <span aria-hidden="true">→</span></a>
                         </div>
                     </article>
                 <?php else: ?>

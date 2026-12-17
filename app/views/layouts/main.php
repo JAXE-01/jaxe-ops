@@ -141,6 +141,13 @@ $mainNavItems = [
         'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h11a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2V5Zm3 1h8M7 10h10M7 14h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ],
     [
+        'label' => 'Aide & demandes',
+        'href' => route_url('/support'),
+        'match' => [route_url('/support')],
+        'permission' => 'dashboard.view',
+        'icon' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4V5Zm4 4h8m-8 4h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    ],
+    [
         'label' => 'Realisations',
         'href' => route_url('/realisation'),
         'match' => [route_url('/realisation')],
@@ -236,7 +243,7 @@ if ($currentUser) {
 $desktopNavOrder = [
     'Accueil', 'Mon travail', 'Contenus', 'Calendrier', 'Importer', 'À valider',
     'Projets', 'Clients', 'Matrice de creation', 'Publications', 'Comptes sociaux',
-    'Messages & commentaires', 'Statistiques & rapports', 'Aide & documentation', 'Realisations',
+    'Messages & commentaires', 'Statistiques & rapports', 'Aide & documentation', 'Aide & demandes', 'Realisations',
     'Export documents', 'Démarrage', 'Mon equipe', 'Acces agences', 'Administration SaaS',
 ];
 $desktopNavRank = array_flip($desktopNavOrder);
@@ -299,6 +306,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
     <link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/sidebar.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/sidebar.css'))) ?>">
     <link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/public-site.css?v=20260826-1')) ?>">
     <link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/app-experience.css?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/app-experience.css'))) ?>">
+    <?php foreach (($styleSheets ?? []) as $styleSheet): if (!preg_match('/^[a-z0-9-]+\.css$/i', (string) $styleSheet)) continue; ?><link rel="stylesheet" href="<?= htmlspecialchars(app_url('/public/assets/' . $styleSheet . '?v=' . (string) @filemtime(dirname(__DIR__, 3) . '/public/assets/' . $styleSheet))) ?>"><?php endforeach; ?>
 </head>
 <body class="<?= $currentUser ? 'authenticated-user' : 'public-visitor' ?>" data-role-profile="<?= htmlspecialchars($roleProfile) ?>">
 <a class="skip-link" href="#app-main">Aller au contenu principal</a>

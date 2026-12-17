@@ -1456,7 +1456,7 @@ class CalendrierController extends Controller {
             try {
                 $item = $this->calendrierModel->getEditorialImportWorkspace($id);
             } catch (DomainException $exception) {
-                $errors[] = "[Permissions] Livrable $id : accès refusé pour cet espace.";
+                $errors[] = "[Permissions] Livrable $id : " . $exception->getMessage();
                 continue;
             }
             $rowPlanId = (int) ($row['plan_id'] ?? $workspace['plan_mensuel_id']);

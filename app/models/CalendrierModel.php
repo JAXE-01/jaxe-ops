@@ -646,7 +646,7 @@ class CalendrierModel extends Model {
         $projectAccess->execute(['id' => (int) $workspace['projet_id']]);
         $projectRecord = $projectAccess->fetch(PDO::FETCH_ASSOC) ?: null;
         if (!AgencyAccessPolicy::canAccessRecord('projets', $projectRecord, 'content')) {
-            throw new DomainException('Accès refusé au livrable pour cet espace.');
+          throw new DomainException('Accès refusé : le partage de cette organisation ne comprend pas le droit « contenus ». Demandez à son administrateur de vérifier les autorisations d’accès agence.');
         }
         return $workspace;
     }

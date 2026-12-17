@@ -39,8 +39,8 @@
 .inline-content-brief .field:has([name="details_message"]){grid-column:1/-1}
 @media(max-width:700px){.inline-content-brief .form-grid{grid-template-columns:1fr}.inline-content-brief .field,.inline-content-brief .field:has([name="plan_script"]),.inline-content-brief .field:has([name="texte_script"]){grid-column:1}}
 
-/* Dense content workspace: one persistent action/header zone, three real columns. */
-.content-workspace-hero{position:sticky;top:58px;z-index:24;box-shadow:0 10px 24px rgba(30,55,86,.08)}
+/* Keep the content workspace header in normal flow so it cannot cover the steps or fields. */
+.content-workspace-hero{position:relative;z-index:auto;box-shadow:none}
 .content-workspace-hero .toolbar-actions{gap:5px;flex-wrap:nowrap}
 .content-general-panel{padding:12px 14px!important}
 .content-general-panel .form-grid{gap:9px 10px}
@@ -63,8 +63,8 @@
 @media(max-width:900px){.content-specific-panel .form-grid,.inline-content-brief .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.content-specific-panel .form-grid,.inline-content-brief .form-grid{grid-template-columns:1fr}}
 
-/* Dense content workspace: one persistent action/header zone, three real columns. */
-.content-workspace-hero{position:sticky;top:58px;z-index:24;box-shadow:0 10px 24px rgba(30,55,86,.08)}
+/* The compact workspace header stays in document flow at every breakpoint. */
+.content-workspace-hero{position:relative;z-index:auto;box-shadow:none}
 .content-workspace-hero .toolbar-actions{gap:5px;flex-wrap:nowrap}
 .content-general-panel{padding:12px 14px!important}
 .content-general-panel .form-grid{gap:9px 10px}

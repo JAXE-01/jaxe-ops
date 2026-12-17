@@ -12,6 +12,7 @@ config/instance.secrets.php
 /vendor/
 /composer.phar
 /storage/backups/*
+/storage/local-mysql-data/
 !/storage/.htaccess
 /storage/qa-pdf/
 /.codex-tpack/
