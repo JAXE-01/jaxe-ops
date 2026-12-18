@@ -13,7 +13,7 @@ class ProjetController extends CrudController {
         $this->requirePermission('projects.manage');
         $returnTo = $this->resolveReturnTo('/' . $this->module['route']);
         $options = $this->filterProjectRoleOptions($this->loadOptions());
-        $validationAssigneeOptions = $this->settingsModel->getUserOptionsByRoles(['Admin','CC']);
+        $validationAssigneeOptions = $this->settingsModel->getUserOptionsByRoles(['CC']);
         $this->module['formFields']['type_projet']['options'] = $this->buildTypeOptions($this->settingsModel->getProjectTypeOptions());
         $defaultMode = !empty($options['abonnement_id']) ? 'abonnement' : 'custom';
         $defaultAssignments = $this->model->getDefaultProjectValues();
@@ -53,7 +53,7 @@ class ProjetController extends CrudController {
 
         $returnTo = $this->resolveReturnTo('/' . $this->module['route']);
         $options = $this->filterProjectRoleOptions($this->loadOptions());
-        $validationAssigneeOptions = $this->settingsModel->getUserOptionsByRoles(['Admin','CC']);
+        $validationAssigneeOptions = $this->settingsModel->getUserOptionsByRoles(['CC']);
         $this->module['formFields']['type_projet']['options'] = $this->buildTypeOptions($this->settingsModel->getProjectTypeOptions());
         $projectHasWorkflowHistory = $this->projectHasWorkflowHistory((int) $id);
         $projectPlanningInitialValues = array_intersect_key($record, array_flip(['date_debut', 'date_fin', 'type_projet', 'quota_videos_mensuel', 'quota_visuels_mensuel']));

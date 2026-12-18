@@ -282,9 +282,34 @@ class CalendrierController extends Controller {
         }
         if (!in_array($requestedProjectView, ['list', 'kanban', 'gallery'], true)) { $requestedProjectView = $defaultProjectView === 'calendar' ? 'kanban' : $defaultProjectView; }
 
-        $projectReturnUrl = route_url('/calendrier/projet/' . (int) $projectId);
-        if (!empty($calendar['selectedMonth'])) {
-            $projectReturnUrl .= '?month=' . urlencode((string) $calendar['selectedMonth']);
+        $returnParams = ['month' => substr((string) ($calendar['selectedMonth'] ?? $selectedMonth), 0, 7)];
+        if (in_array($requestedProjectView, ['list', 'kanban', 'gallery'], true)) $returnParams['view'] = $requestedProjectView;
+        $projectReturnUrl = route_url('/calendrier/projet/' . (int) $projectId) . '?' . http_build_query($returnParams);
+
+        if ($this->isPost() && (string) ($_POST['manager_action'] ?? '') === 'send_internal_validation_batch') {
+            try {
+                if (!$this->canManageBoardActions($currentUser)) throw new RuntimeException('Cette action est réservée aux responsables du projet.');
+                $planId=(int)($_POST['plan_id']??0);
+                $visiblePlan=false;foreach((array)($calendar['plans']??[]) as $planRow){if((int)($planRow['id']??0)===$planId){$visiblePlan=true;break;}}
+                if(!$visiblePlan)throw new RuntimeException('Le calendrier sélectionné n’est plus disponible.');
+                $result=(new ValidationRequestService())->sendInternalForPlan((int)$projectId,$planId,$currentUser);
+                if((int)$result['tasks']===0)$this->flash('success','Aucun contenu prêt en attente de validation interne pour ce calendrier.');
+                elseif((int)$result['sent']>0)$this->flash('success',(int)$result['tasks'].' contenu(s) transmis à '.(int)$result['sent'].' validateur(s).'.((int)$result['failed']>0?' '.(int)$result['failed'].' destinataire(s) en échec.':''));
+                else $this->flash('error','Les demandes n’ont pas été remises : '.implode(' · ',(array)$result['errors']));
+            } catch (Throwable $exception) { $this->flash('error',$exception->getMessage()); }
+            $this->redirect($projectReturnUrl);
+        }
+        if ($this->isPost() && (string) ($_POST['manager_action'] ?? '') === 'schedule_client_validation_digest') {
+            try {
+                if (!$this->canManageBoardActions($currentUser)) throw new RuntimeException('Cette action est réservée aux responsables du projet.');
+                $planId=(int)($_POST['plan_id']??0);$visiblePlan=false;
+                foreach((array)($calendar['plans']??[]) as $planRow){if((int)($planRow['id']??0)===$planId){$visiblePlan=true;break;}}
+                if(!$visiblePlan)throw new RuntimeException('Le calendrier sélectionné n’est plus disponible.');
+                $scheduled=(new ValidationClientDigestService())->schedulePlan((int)$projectId,$planId);
+                if(!$scheduled)throw new RuntimeException('Aucun contenu n’attend actuellement la validation client après validation interne.');
+                $this->flash('success','Digest client prêt : l’e-mail groupé partira 30 minutes après la dernière validation interne. Les liens WhatsApp préremplis apparaîtront pour les contacts ayant donné leur consentement.');
+            } catch(Throwable $exception) {$this->flash('error',$exception->getMessage());}
+            $this->redirect($projectReturnUrl);
         }
 
         $canAddDirectDeliverable = $this->canManageContentSetup($currentUser) || $this->can('calendar.manage');

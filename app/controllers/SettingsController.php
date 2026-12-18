@@ -261,7 +261,7 @@ class SettingsController extends Controller {
             'reportingMetricCount' => $reportingModel->countAll(),
             'userOptions' => $allUserOptions,
             'defaultRoleOptions' => $defaultRoleOptions,
-            'validationAssigneeOptions' => $this->settingsModel->getUserOptionsByRoles(['Admin','CC']),
+            'validationAssigneeOptions' => $this->settingsModel->getUserOptionsByRoles(['CC']),
             'projectDefaults' => $projectDefaults,
             'activeSection' => $activeSection,
             'projectTypeOptions' => $projectTypeOptions,

@@ -127,6 +127,24 @@ if (!function_exists('calendrier_can_manage_deliverable_date')) {
 }
 ?>
 <?php if ($selectedPlanId > 0): ?>
+    <?php if ($boardCanManageAsCC): ?>
+    <section class="panel internal-validation-batch-panel">
+        <div class="panel-head"><div><h2>Validation interne du mois</h2><p class="panel-subtitle">Envoie en une fois aux validateurs configurés les contenus prêts, sans demande de correction encore ouverte. Les administrateurs peuvent aussi statuer depuis leur accès; ils ne reçoivent pas de notification.</p></div></div>
+        <form method="post" action="<?= htmlspecialchars($currentReturn) ?>" onsubmit="return confirm('Envoyer les contenus prêts de ce mois aux validateurs internes configurés ?');">
+            <input type="hidden" name="manager_action" value="send_internal_validation_batch">
+            <input type="hidden" name="plan_id" value="<?= $selectedPlanId ?>">
+            <button class="button" type="submit">Envoyer les contenus prêts en validation interne</button>
+        </form>
+    </section>
+    <section class="panel client-validation-digest-panel">
+        <div class="panel-head"><div><h2>Validation client</h2><p class="panel-subtitle">Regroupe les contenus qui attendent l’avis client. L’e-mail part 30 minutes après la dernière validation interne; les liens WhatsApp sont préparés dans le digest pour les contacts consentants. Aucun message WhatsApp n’est envoyé automatiquement.</p></div></div>
+        <form method="post" action="<?= htmlspecialchars($currentReturn) ?>">
+            <input type="hidden" name="manager_action" value="schedule_client_validation_digest">
+            <input type="hidden" name="plan_id" value="<?= $selectedPlanId ?>">
+            <button class="button secondary" type="submit">Préparer l’e-mail et les liens WhatsApp</button>
+        </form>
+    </section>
+    <?php endif; ?>
     <section class="panel public-validation-panel">
         <div class="panel-head">
             <div>

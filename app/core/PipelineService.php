@@ -282,7 +282,7 @@ class PipelineService {
             $parentId = (int) $parentId;
             if ($parentId <= 0 || isset($visited[$parentId])) return;
             $visited[$parentId] = true;
-            $stmt = $pdo->prepare("UPDATE taches_pipeline SET statut = 'A faire' WHERE parent_task_id = ? AND statut IN ('Bloquee', 'Annulee')");
+            $stmt = $pdo->prepare("UPDATE taches_pipeline SET statut = 'A faire', validation_decision = CASE WHEN type_tache IN ('Validation interne','Validation client') AND validation_decision = 'Non valide' THEN NULL ELSE validation_decision END, validation_commentaire = CASE WHEN type_tache IN ('Validation interne','Validation client') AND validation_decision = 'Non valide' THEN '' ELSE validation_commentaire END WHERE parent_task_id = ? AND (statut IN ('Bloquee', 'Annulee') OR (type_tache IN ('Validation interne','Validation client') AND validation_decision = 'Non valide'))");
             $stmt->execute([$parentId]);
             $children = $pdo->prepare("SELECT id FROM taches_pipeline WHERE parent_task_id = ? AND statut = 'Terminee'");
             $children->execute([$parentId]);

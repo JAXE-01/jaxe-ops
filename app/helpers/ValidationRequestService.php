@@ -26,7 +26,8 @@ class ValidationRequestService {
                 WHERE source.projet_id=:project AND source.plan_mensuel_id=:plan
                     AND source.type_tache=:source AND source.statut='Terminee'
                     AND target.type_tache=:target AND target.statut IN ('A faire','En cours')
-                    AND COALESCE(target.validation_decision,'')<>'Valide'
+                    AND COALESCE(target.validation_decision,'') NOT IN ('Valide','Non valide')
+                    AND NOT EXISTS (SELECT 1 FROM taches_pipeline correction WHERE correction.livrable_item_id=source.livrable_item_id AND correction.type_tache IN ('Corrections','Correction') AND correction.statut NOT IN ('Terminee','Annulee','Annulé'))
                     AND COALESCE(li.statut,'') NOT IN ('Annule','Exclu')";
         $params = ['project' => (int) $context['projet_id'], 'plan' => (int) $context['plan_mensuel_id'], 'source' => $sourceType, 'target' => $targetType];
         if ($sourceType === 'Validation interne') $sql .= " AND source.validation_decision='Valide'";
@@ -39,7 +40,42 @@ class ValidationRequestService {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Sends one monthly internal-review digest to configured CC validators only. */
+    public function sendInternalForPlan(int $projectId, int $planId, array $user): array {
+        if (!UserScope::canAccessTaskType($user, 'Validation interne')) throw new RuntimeException('Validation interne inaccessible.');
+        $check=$this->db->prepare('SELECT p.id,p.nom,p.client_id,c.entreprise client_nom,c.organization_id,c.tenant_id,pm.periode_mois FROM projets p JOIN clients c ON c.id=p.client_id JOIN plans_mensuels pm ON pm.projet_id=p.id WHERE p.id=:project AND pm.id=:plan LIMIT 1');
+        $check->execute(['project'=>$projectId,'plan'=>$planId]);$project=$check->fetch(PDO::FETCH_ASSOC);
+        if(!$project)throw new RuntimeException('Projet ou calendrier introuvable.');
+        AgencyAccessPolicy::assertRecordCapability('projets',['id'=>$projectId,'client_id'=>$project['client_id'],'organization_id'=>$project['organization_id'],'tenant_id'=>$project['tenant_id']],'validation',true);
+        $tasks=[];
+        foreach(['Production','Montage'] as $sourceType){
+            $tasks=array_merge($tasks,$this->pending(['type_tache'=>$sourceType,'projet_id'=>$projectId,'plan_mensuel_id'=>$planId],$user));
+        }
+        if(!$tasks)return ['tasks'=>0,'sent'=>0,'failed'=>0,'unassigned'=>0,'errors'=>[]];
+        $validatorIds=ValidationPolicy::internalValidatorIds((int)$project['tenant_id'],$projectId);
+        $allowed=(new SettingsModel())->getUserOptionsByRoles(['CC']);
+        $validatorIds=array_values(array_filter($validatorIds,static function($id)use($allowed){return isset($allowed[(string)$id]);}));
+        if(!$validatorIds)throw new RuntimeException('Aucun validateur interne (chargé de clientèle) n’est configuré. Les administrateurs peuvent toujours statuer depuis leur accès.');
+        $marks=implode(',',array_fill(0,count($validatorIds),'?'));
+        $stmt=$this->db->prepare("SELECT id,nom,email,statut FROM users WHERE id IN ($marks)");$stmt->execute($validatorIds);$recipients=$stmt->fetchAll(PDO::FETCH_ASSOC);
+        $result=['tasks'=>count($tasks),'sent'=>0,'failed'=>0,'unassigned'=>0,'errors'=>[]];
+        $log=$this->db->prepare('INSERT INTO workflow_progress_reports(tenant_id,task_id,sender_id,subject,message,primary_recipient,cc_recipients,delivery_status) VALUES(?,?,?,?,?,?,?,?)');
+        $lines=['Bonjour,','','Des contenus prêts sont en attente de validation interne.'];
+        foreach($tasks as $task){$lines[]=(string)($task['livrable_titre']??'Contenu').' · '.(string)($task['titre']??'');$lines[]=route_url('/calendrier/task/'.(int)$task['id']);}
+        $body=implode("\n",$lines);$subject='Validation interne · '.$project['client_nom'].' · '.$project['nom'].' · '.substr((string)$project['periode_mois'],0,7);
+        foreach($recipients as $recipient){$email=trim((string)$recipient['email']);if(($recipient['statut']??'')!=='Actif'||!filter_var($email,FILTER_VALIDATE_EMAIL)){$result['failed']++;$result['errors'][]='Adresse manquante ou compte suspendu pour '.(string)$recipient['nom'];continue;}
+            try{$ok=StraxMailTransport::send([$email],$subject,$body,route_url('/calendrier/projet/'.$projectId.'?'.http_build_query(['month'=>substr((string)$project['periode_mois'],0,7),'view'=>'kanban'])),'Ouvrir le projet');}
+            catch(Throwable $exception){$ok=false;}
+            $result[$ok?'sent':'failed']++;if(!$ok)$result['errors'][]='Échec de remise à '.$email;
+            foreach($tasks as $task)$log->execute([(int)$project['tenant_id'],(int)$task['id'],(int)($user['id']??0),$subject,$body,$email,'',$ok?'Sent':'Failed']);
+        }
+        return $result;
+    }
+
     public function send(array $context, array $user): array {
+        if (in_array((string)($context['type_tache']??''), ['Production','Montage'], true)) {
+            return $this->sendInternalForPlan((int)($context['projet_id']??0),(int)($context['plan_mensuel_id']??0),$user);
+        }
         if (($context['type_tache'] ?? '') === 'Validation interne') {
             $scheduled = (new ValidationClientDigestService())->schedulePlan(
                 (int) ($context['projet_id'] ?? 0),

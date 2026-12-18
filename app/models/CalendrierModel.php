@@ -155,7 +155,7 @@ class CalendrierModel extends Model {
                        li.titre,
                        li.type_livrable,
                        li.date_prevue AS date_planifiee,
-                       COALESCE(pub.actual_date, li.date_prevue) AS date_prevue,
+                       li.date_prevue AS date_prevue,
                        pub.actual_date AS date_publication_reelle,
                        p.id AS projet_id,
                        p.nom AS projet_nom,
@@ -212,7 +212,7 @@ class CalendrierModel extends Model {
                         GROUP BY ct.livrable_item_id
                     ) legacy ON legacy.livrable_item_id=li_ref.id
                 ) pub ON pub.livrable_item_id = li.id
-                WHERE COALESCE(pub.actual_date, li.date_prevue) BETWEEN :month_start AND :month_end
+                WHERE li.date_prevue BETWEEN :month_start AND :month_end
                   AND COALESCE(li.statut,'') NOT IN ('Annule','Exclu')";
 
         $params = [
@@ -245,7 +245,7 @@ class CalendrierModel extends Model {
             $params['scope_user_id'] = UserScope::userId($currentUser);
         }
 
-        $sql .= ' ORDER BY COALESCE(pub.actual_date, li.date_prevue) ASC, c.entreprise ASC, p.nom ASC, li.id ASC';
+        $sql .= ' ORDER BY li.date_prevue ASC, c.entreprise ASC, p.nom ASC, li.id ASC';
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
