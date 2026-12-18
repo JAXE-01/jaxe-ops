@@ -361,7 +361,7 @@ class ModuleRegistry {
                     'titre' => ['label' => 'Titre', 'type' => 'text', 'required' => true],
                     'type_tache' => ['label' => 'Type de tache', 'type' => 'select', 'options' => ['Onboarding' => 'Onboarding', 'Strategie' => 'Strategie', 'Calendrier' => 'Calendrier', 'Brief' => 'Brief', 'Script' => 'Script', 'Production' => 'Production', 'Tournage' => 'Tournage', 'Montage' => 'Montage', 'Validation interne' => 'Validation interne', 'Validation client' => 'Validation client', 'Publication' => 'Publication', 'Livraison' => 'Livraison', 'Interactions' => 'Interactions', 'Collecte KPI' => 'Collecte KPI', 'Reporting' => 'Reporting', 'Optimisation' => 'Optimisation']],
                     'auteur_id' => ['label' => 'Auteur', 'type' => 'relation', 'module' => 'user', 'nullable' => true],
-                    'statut' => ['label' => 'Statut', 'type' => 'select', 'options' => ['Bloquee' => 'Bloquee', 'A faire' => 'A faire', 'En cours' => 'En cours', 'Terminee' => 'Terminee', 'Annulee' => 'Annulee']],
+                    'statut' => ['label' => 'Statut', 'type' => 'select', 'options' => ['Bloquee' => 'Bloquee', 'A faire' => 'A faire', 'En cours' => 'En cours', 'Terminee' => 'Terminee', 'Annulee' => 'Annulee', 'Echouee' => 'Echouee']],
                     'deadline' => ['label' => 'Deadline', 'type' => 'date'],
                     'ordre_pipeline' => ['label' => 'Ordre', 'type' => 'number'],
                     'notes' => ['label' => 'Notes', 'type' => 'textarea'],

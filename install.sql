@@ -510,7 +510,7 @@ CREATE TABLE IF NOT EXISTS taches_pipeline (
     titre VARCHAR(190) NOT NULL,
     type_tache ENUM('Onboarding','Strategie','Calendrier','Brief','Script','Production','Tournage','Montage','Validation interne','Validation client','Publication','Livraison','Interactions','Collecte KPI','Reporting','Optimisation') NOT NULL,
     auteur_id INT NULL,
-    statut ENUM('Bloquee','A faire','En cours','Terminee','Annulee') DEFAULT 'Bloquee',
+    statut ENUM('Bloquee','A faire','En cours','Terminee','Annulee','Echouee') DEFAULT 'Bloquee',
     deadline DATE NULL,
     ordre_pipeline INT DEFAULT 1,
     notes TEXT NULL,

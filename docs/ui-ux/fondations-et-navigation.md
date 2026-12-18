@@ -133,3 +133,6 @@ Limites de recette : la base MySQL locale étant indisponible, les rôles, les c
 - L’audit statique confirme que l’inscription exige l’acceptation des conditions côté serveur, les invitations sont liées à un rôle et une organisation, les suspensions/révocations vérifient l’organisation active, et OAuth vérifie l’état, le tenant, l’utilisateur et la destination avant d’enregistrer les jetons. La recette navigateur et multi-profils reste nécessaire.
 
 Limites de recette : la base MySQL locale ne répond pas. La nouvelle migration `20261213_001_social_publication_uncertainty.sql` n’est donc ni appliquée ni vérifiée en base. Les tests de publication avec transport simulé n’ont pas été exécutés; aucun envoi réel n’a été déclenché.
+# Paramètres — navigation des rubriques
+
+Les rubriques de Paramètres doivent rester visibles dans une navigation latérale dédiée, indépendante des cartes de synthèse et des panneaux de formulaire. La recherche filtre ces rubriques; les résultats vides sont annoncés et la rubrique active expose `aria-current`. Les groupes se replient sans masquer la navigation par défaut. Sur mobile, la navigation passe au-dessus du contenu.

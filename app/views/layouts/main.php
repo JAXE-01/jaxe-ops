@@ -193,7 +193,8 @@ $isSettingsPage = rtrim((string) $currentPath, '/') === $settingsPath;
 $settingsSectionLinks = [];
 if ($isSettingsPage && $this->can('settings.view')) {
     $sectionMap = [
-        ['id'=>'defaults','label'=>'Rôles & validations','permission'=>'settings.view'],
+        ['id'=>'workflow','label'=>'Validation & workflow','permission'=>'settings.view'],
+        ['id'=>'defaults','label'=>'Rôles projet','permission'=>'settings.view'],
         ['id'=>'types','label'=>'Types & workflow','permission'=>'settings.view'],
         ['id'=>'kpi','label'=>'Réseaux & KPI','permission'=>'settings.view'],
         ['id'=>'appearance','label'=>'Apparence','permission'=>'settings.view'],

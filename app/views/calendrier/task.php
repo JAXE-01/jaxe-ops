@@ -24,10 +24,13 @@ $taskStatusDisplay = (string) ($task['statut'] ?? '');
 if (in_array($taskType, ['Montage', 'Production', 'Brief', 'Script', 'Calendrier'], true) && $taskStatusDisplay === 'Annulee') {
     $taskStatusDisplay = 'Non valide';
 }
+if ($taskStatusDisplay === 'Echouee') $taskStatusDisplay = 'Non réalisée';
 $canViewFutureContentInfo = !empty($canViewFutureContentInfo);
 $briefFiles = is_array($brief['pieces_jointes'] ?? null) ? $brief['pieces_jointes'] : [];
 $taskFiles = json_decode((string) ($task['fichiers_livres'] ?? ''), true);
 $taskFiles = is_array($taskFiles) ? $taskFiles : [];
+$filmingCandidates = is_array($filmingCandidates ?? null) ? $filmingCandidates : [];
+$filmingSession = is_array($filmingSession ?? null) ? $filmingSession : null;
 $taskFileAccept = strcasecmp((string) ($task['sous_type'] ?? ''), 'Carrousel') === 0 && $taskType === 'Production' ? '.pdf,.psd,.psb,.zip' : '.png,.jpg,.jpeg,.pdf,.psd,.psb,.mp4,.mov,.zip';
 $deliverableFiles = [];
 if ($deliverable && !empty($deliverable['pieces_jointes'])) {
@@ -827,6 +830,41 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                         <span>Format de tournage</span>
                         <input type="text" name="format" value="<?= htmlspecialchars((string) ($brief['format'] ?? '')) ?>">
                     </label>
+                    <?php if ($taskType === 'Script'): ?>
+                        <div class="field caption-editor brief-caption-editor field-wide">
+                            <label for="script-description-publication">Texte de publication de la vidéo</label>
+                            <small class="field-help">Légende finale qui accompagnera la vidéo : coordonnées, liens, appel à l’action et hashtags.</small>
+                            <div class="text-toolbar" role="toolbar" aria-label="Mise en forme du texte de publication vidéo">
+                                <button type="button" data-script-format="bold" aria-label="Mettre en gras" title="Gras"><b>B</b></button>
+                                <button type="button" data-script-format="tab" aria-label="Insérer une tabulation" title="Tabulation">↹</button>
+                                <span data-script-char-count>0 caractères</span>
+                            </div>
+                            <textarea id="script-description-publication" name="description_publication" rows="7" placeholder="Rédigez la légende prête à publier…"><?= htmlspecialchars((string) ($brief['description_publication'] ?? '')) ?></textarea>
+                            <small>Le texte est enregistré avec le brief vidéo et réutilisé lors de la publication.</small>
+                            <script>
+                                (() => {
+                                    const editor = document.getElementById('script-description-publication');
+                                    const toolbar = editor?.previousElementSibling;
+                                    if (!editor || !toolbar) return;
+                                    const counter = toolbar.querySelector('[data-script-char-count]');
+                                    const refresh = () => { if (counter) counter.textContent = editor.value.length + ' caractères'; };
+                                    toolbar.addEventListener('click', (event) => {
+                                        const action = event.target.closest('[data-script-format]')?.dataset.scriptFormat;
+                                        if (!action) return;
+                                        const start = editor.selectionStart, end = editor.selectionEnd;
+                                        const selected = editor.value.slice(start, end);
+                                        const replacement = action === 'bold' ? '**' + selected + '**' : '\t' + selected;
+                                        editor.setRangeText(replacement, start, end, 'end');
+                                        editor.focus();
+                                        if (action === 'bold' && start === end) editor.setSelectionRange(start + 2, start + 2);
+                                        editor.dispatchEvent(new Event('input', { bubbles: true }));
+                                    });
+                                    editor.addEventListener('input', refresh);
+                                    refresh();
+                                })();
+                            </script>
+                        </div>
+                    <?php endif; ?>
                 <?php endif; ?>
 
                 <label class="field">
@@ -1019,6 +1057,31 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
             </div>
         <?php endif; ?>
 
+        <?php if ($taskType === 'Calendrier' && !empty($canImportEditorial)): ?>
+            <aside class="panel inset-panel" aria-label="Import éditorial mensuel"><strong>Préparer le mois en une fois</strong><p class="panel-subtitle">Importez le calendrier, les fiches contenu et les briefs/scripts. Les tâches individuelles restent dans le pipeline pour le suivi de chaque livrable.</p><a class="button secondary" href="<?= htmlspecialchars(route_url('/import-masse') . '?' . http_build_query(['project_id' => (int) ($task['projet_id'] ?? 0), 'month' => substr((string) ($task['periode_mois'] ?? ''), 0, 7)])) ?>">Ouvrir l’import de ce projet et de ce mois</a></aside>
+        <?php endif; ?>
+        <?php if ($isTournageTask && $filmingSession): ?>
+            <section class="panel inset-panel"><h3>Session de tournage confirmée · <?= htmlspecialchars((string) ($filmingSession['titre'] ?? '')) ?></h3><p><?= htmlspecialchars((string) ($filmingSession['date_tournage'] ?? '')) ?> · Stockage : <?= htmlspecialchars((string) ($filmingSession['contenu_disque'] ?? $filmingSession['disque_stockage'] ?? '')) ?> / <?= htmlspecialchars((string) ($filmingSession['contenu_dossier'] ?? $filmingSession['dossier_stockage'] ?? '')) ?></p><ul><?php foreach ((array) ($filmingSession['items'] ?? []) as $sessionItem): ?><li><?= htmlspecialchars((string) ($sessionItem['titre'] ?? 'Contenu')) ?> — <?= htmlspecialchars((string) ($sessionItem['disque_stockage'] ?? '')) ?> / <?= htmlspecialchars((string) ($sessionItem['dossier_stockage'] ?? '')) ?></li><?php endforeach; ?></ul></section>
+        <?php endif; ?>
+        <?php if ($isTournageTask && count($filmingCandidates) > 1): ?>
+            <section class="panel inset-panel">
+                <h3>Confirmer un tournage pour plusieurs contenus</h3>
+                <p class="panel-subtitle">Un lieu par défaut s’applique à toute la session. Renseignez une surcharge uniquement pour les contenus stockés ailleurs.</p>
+                <form method="post" class="form-grid">
+                    <label class="field"><span>Nom de la session</span><input name="session_title" value="Session de tournage"></label>
+                    <label class="field"><span>Date du tournage</span><input type="datetime-local" name="session_date"></label>
+                    <label class="field"><span>Disque de stockage par défaut</span><input name="session_disk" required></label>
+                    <label class="field"><span>Dossier de stockage par défaut</span><input name="session_folder" required></label>
+                    <label class="field" style="grid-column:1/-1"><span>Notes de session</span><textarea name="session_notes"></textarea></label>
+                    <div class="field" style="grid-column:1/-1"><span>Contenus couverts et éventuelles surcharges</span>
+                        <?php foreach ($filmingCandidates as $candidate): $candidateId = (int) ($candidate['id'] ?? 0); ?>
+                            <fieldset class="detail-card"><label><input type="checkbox" name="filming_task_ids[]" value="<?= $candidateId ?>" <?= $candidateId === (int) ($task['id'] ?? 0) ? 'checked required' : '' ?>> <?= htmlspecialchars((string) ($candidate['livrable_titre'] ?? $candidate['titre'] ?? ('Tournage #' . $candidateId))) ?> · <?= htmlspecialchars((string) ($candidate['deadline'] ?? '')) ?></label><div class="detail-grid"><label class="field"><span>Disque (facultatif)</span><input name="task_disk[<?= $candidateId ?>]"></label><label class="field"><span>Dossier (facultatif)</span><input name="task_folder[<?= $candidateId ?>]"></label></div></fieldset>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="form-actions"><button class="button" type="submit" name="manager_action" value="confirm_filming_session">Confirmer la session et terminer les tournages sélectionnés</button></div>
+                </form>
+            </section>
+        <?php endif; ?>
         <form method="post" class="form-grid" enctype="multipart/form-data" data-autosave-form="true" data-autosave-endpoint="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) ($task['id'] ?? 0))) ?>" data-task-type="<?= htmlspecialchars($taskType) ?>" data-task-blocked="<?= $taskIsBlocked ? '1' : '0' ?>" <?= ($isProductionTask && !$isTournageTask) || $isDeliveryTask ? 'data-ajax-upload="true"' : '' ?>>
             <div class="autosave-status" data-autosave-status>Modifications locales</div>
             <?php if ($isValidationTask): ?>
@@ -1162,7 +1225,12 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                         <input type="text" name="tournage_dossier" value="<?= htmlspecialchars((string) ($task['tournage_dossier'] ?? '')) ?>" placeholder="Ex: Clients/Acme/2026-04-Tournage" class="<?= task_field_has_error($inlineErrors, 'tournage_dossier') ? 'has-error' : '' ?>">
                         <small class="field-error" data-field-error-for="tournage_dossier"><?= htmlspecialchars(task_field_error($inlineErrors, 'tournage_dossier')) ?></small>
                     </label>
+                    <?php if (($task['type_livrable'] ?? '') === 'Video'): ?><label class="field"><span>Rush vidéo de cette tâche</span><input type="file" name="video_rush[]" multiple accept=".mp4,.mov"><small class="field-help">Les rush restent associés au contenu. Une session groupée peut partager les informations de stockage.</small></label><?php endif; ?>
                 <?php else: ?>
+                    <?php if (($task['type_livrable'] ?? '') === 'Video' && $taskType === 'Montage'): ?>
+                        <label class="field"><span>Export final avec son — utilisé pour publier depuis StraX</span><input type="file" name="video_with_sound[]" multiple accept=".mp4,.mov" data-accumulate-files="true"><small class="field-help">L’export destiné aux réseaux doit être classé « avec son ».</small></label>
+                        <label class="field"><span>Export final sans son</span><input type="file" name="video_without_sound[]" multiple accept=".mp4,.mov" data-accumulate-files="true"><small class="field-help"><?= $requireSecondMontageVideo ? 'Obligatoire selon le réglage de ce projet.' : 'Facultatif selon le réglage de ce projet.' ?></small></label>
+                    <?php endif; ?>
                     <label class="field">
                         <span><?= $isDeliveryTask ? 'Fichiers remis au client' : 'Fichiers de contribution' ?></span>
                         <input type="file" name="fichiers_livres[]" multiple data-accumulate-files="true" data-existing-count="<?= htmlspecialchars((string) count($taskFiles)) ?>" accept="<?= htmlspecialchars($taskFileAccept) ?>" class="<?= task_field_has_error($inlineErrors, 'fichiers_livres') ? 'has-error' : '' ?>">
@@ -1280,6 +1348,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     <?php foreach ($taskFiles as $index => $file): ?>
                         <div class="file-item-row">
                             <a class="file-link" href="<?= htmlspecialchars(route_url('/asset/download') . '?path=' . urlencode((string) ($file['path'] ?? '')) . '&name=' . urlencode($downloadBaseName)) ?>"><?= htmlspecialchars($file['name'] ?? 'Fichier') ?></a>
+                            <?php if (($task['type_livrable'] ?? '') === 'Video' && in_array(strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION)), ['mp4','mov'], true)): ?><label><span class="sr-only">Rôle du fichier <?= htmlspecialchars((string) ($file['name'] ?? '')) ?></span><select name="file_roles[<?= (int) $index ?>]"><option value="">Choisir le rôle</option><option value="video_with_sound" <?= ($file['role'] ?? '') === 'video_with_sound' ? 'selected' : '' ?>>Avec son — publication StraX</option><option value="video_without_sound" <?= ($file['role'] ?? '') === 'video_without_sound' ? 'selected' : '' ?>>Sans son</option><option value="video_rush" <?= ($file['role'] ?? '') === 'video_rush' ? 'selected' : '' ?>>Rush</option></select></label><?php elseif (!empty($file['role'])): ?><span class="status-badge"><?= htmlspecialchars((string) $file['role']) ?></span><?php endif; ?>
                             <a class="icon-link danger" href="<?= htmlspecialchars(route_url('/calendrier/task/' . $task['id']) . '?remove_file=' . $index) ?>" aria-label="Supprimer le fichier" title="Supprimer le fichier" onclick="return confirm('Supprimer ce fichier ?');">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-7 0 1 12h6l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             </a>
@@ -1606,7 +1675,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
 
         if (taskType === 'production' || taskType === 'montage') {
             var fileInput = form.querySelector('input[type="file"][name="fichiers_livres[]"]');
-            var selected = fileInput && fileInput.files ? fileInput.files.length : 0;
+            var selected = Array.from(form.querySelectorAll('input[type="file"]')).reduce(function (count, input) { return count + (input.files ? input.files.length : 0); }, 0);
             var existing = fileInput ? parseInt(fileInput.getAttribute('data-existing-count') || '0', 10) : 0;
             updateItemState('production_files', (selected + existing) > 0);
         }

@@ -5,6 +5,7 @@ function home_task_status_label($taskType, $status) {
     if (in_array($taskType, ['Montage', 'Production', 'Brief', 'Script', 'Calendrier'], true) && $status === 'Annulee') {
         return 'Non valide';
     }
+    if ($status === 'Echouee') return 'Non réalisée';
     return $status;
 }
 ?>

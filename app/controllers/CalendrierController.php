@@ -820,6 +820,42 @@ class CalendrierController extends Controller {
 
         if ($this->isPost()) {
             try {
+                if ((string) ($_POST['manager_action'] ?? '') === 'confirm_filming_session') {
+                    if (($task['type_tache'] ?? '') !== 'Tournage' || empty($task['plan_mensuel_id'])) throw new RuntimeException('Cette action est réservée à une tâche de tournage du calendrier.');
+                    $taskIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['filming_task_ids'] ?? [])))));
+                    if (!$taskIds || !in_array((int) $taskId, $taskIds, true)) throw new RuntimeException('Sélectionnez au minimum cette tâche et les contenus couverts par le tournage.');
+                    if (count($taskIds) > 40) throw new RuntimeException('Une session est limitée à 40 contenus.');
+                    $disk = trim((string) ($_POST['session_disk'] ?? ''));
+                    $folder = trim((string) ($_POST['session_folder'] ?? ''));
+                    if ($disk === '' || $folder === '') throw new RuntimeException('Le lieu de stockage par défaut est requis.');
+                    $db = Database::getConnection();
+                    $db->beginTransaction();
+                    $safeTasks = [];
+                    foreach ($taskIds as $selectedId) {
+                        $selected = $this->calendrierModel->getTaskWorkspace($selectedId, $this->currentUser());
+                        if (!$selected || ($selected['type_tache'] ?? '') !== 'Tournage' || (int) ($selected['plan_mensuel_id'] ?? 0) !== (int) $task['plan_mensuel_id']) throw new RuntimeException('Un contenu sélectionné est inaccessible ou ne fait pas partie du même mois.');
+                        $this->assertWorkspaceCapability($selected, 'content', true);
+                        if (!in_array((string) ($selected['statut'] ?? ''), ['A faire', 'En cours'], true)) throw new RuntimeException('Une des tâches de tournage sélectionnées n’est plus ouverte.');
+                        $safeTasks[] = $selected;
+                    }
+                    $insert = $db->prepare("INSERT INTO tournage_sessions (tenant_id, projet_id, plan_mensuel_id, titre, date_tournage, disque_stockage, dossier_stockage, notes, cree_par) VALUES (:tenant, :project, :plan, :title, :date, :disk, :folder, :notes, :user)");
+                    $insert->execute(['tenant' => TenantGuard::tenantId(), 'project' => (int) $task['projet_id'], 'plan' => (int) $task['plan_mensuel_id'], 'title' => trim((string) ($_POST['session_title'] ?? 'Session de tournage')), 'date' => trim((string) ($_POST['session_date'] ?? '')) ?: null, 'disk' => $disk, 'folder' => $folder, 'notes' => trim((string) ($_POST['session_notes'] ?? '')), 'user' => (int) (($this->currentUser()['id'] ?? 0))]);
+                    $sessionId = (int) $db->lastInsertId();
+                    $link = $db->prepare('INSERT INTO tournage_session_items (tenant_id, session_id, task_id, disque_stockage, dossier_stockage) VALUES (:tenant, :session, :task, :disk, :folder)');
+                    foreach ($safeTasks as $selected) {
+                        $sid = (int) $selected['id'];
+                        $itemDisk = trim((string) ($_POST['task_disk'][$sid] ?? '')) ?: $disk;
+                        $itemFolder = trim((string) ($_POST['task_folder'][$sid] ?? '')) ?: $folder;
+                        $link->execute(['tenant' => TenantGuard::tenantId(), 'session' => $sessionId, 'task' => $sid, 'disk' => $itemDisk, 'folder' => $itemFolder]);
+                        $taskNotes = $this->extractTournageNotesData($selected['notes'] ?? '')['notes'];
+                        $this->calendrierModel->saveTaskWorkflow($sid, ['statut' => 'Terminee', 'notes' => $this->composeTournageNotes($itemDisk, $itemFolder, $taskNotes), 'fichiers_livres' => (string) ($selected['fichiers_livres'] ?? '[]'), 'validation_decision' => (string) ($selected['validation_decision'] ?? 'En attente'), 'note_sur_10' => $selected['note_sur_10'] ?? null, 'validation_commentaire' => (string) ($selected['validation_commentaire'] ?? ''), 'publication_reseaux' => (string) ($selected['publication_reseaux'] ?? '[]')]);
+                        if (!empty($selected['livrable_item_id'])) { $this->calendrierModel->syncDeliverableStatus((int) $selected['livrable_item_id']); PipelineService::syncContentStatusByDeliverable((int) $selected['livrable_item_id']); }
+                        PipelineService::unlockChildren((int) $sid);
+                    }
+                    $db->commit();
+                    $this->flash('success', 'Session de tournage confirmée pour ' . count($safeTasks) . ' contenu(s).');
+                    $this->redirect('/calendrier/task/' . (int) $taskId);
+                }
                 if ((string) ($_POST['manager_action'] ?? '') === 'create_public_validation_link') {
                     if (($task['type_tache'] ?? '') !== 'Validation client') {
                         throw new RuntimeException('La generation de lien public est reservee a la validation client.');
@@ -978,6 +1014,7 @@ class CalendrierController extends Controller {
                 header('Location: ' . $returnTo);
                 exit;
             } catch (Throwable $exception) {
+                if (isset($db) && $db instanceof PDO && $db->inTransaction()) $db->rollBack();
                 $fieldErrors = [];
                 if ($exception instanceof CalendrierValidationException) {
                     $fieldErrors = $exception->getFieldErrors();
@@ -1031,7 +1068,27 @@ class CalendrierController extends Controller {
             $taskReadyDeliverablesForPublicValidation = $this->calendrierModel->getReadyDeliverablesForClientValidation((int) $task['plan_mensuel_id']);
             $taskPublicValidationLinks = $this->calendrierModel->getPublicValidationLinksByPlan((int) $task['plan_mensuel_id']);
         }
-        $requireSecondMontageVideo = $this->isSecondMontageVideoRequired();
+        $requireSecondMontageVideo = $this->isSecondMontageVideoRequired((int) ($task['projet_id'] ?? 0));
+        $filmingCandidates = [];
+        $filmingSession = null;
+        if (($task['type_tache'] ?? '') === 'Tournage' && !empty($task['plan_mensuel_id'])) {
+            $candidateStmt = Database::getConnection()->prepare("SELECT id FROM taches_pipeline WHERE plan_mensuel_id = :plan AND type_tache = 'Tournage' AND statut IN ('A faire','En cours') ORDER BY deadline, id");
+            $candidateStmt->execute(['plan' => (int) $task['plan_mensuel_id']]);
+            foreach ($candidateStmt->fetchAll(PDO::FETCH_COLUMN) as $candidateId) {
+                $candidate = $this->calendrierModel->getTaskWorkspace((int) $candidateId, $this->currentUser());
+                if ($candidate && (int) ($candidate['projet_id'] ?? 0) === (int) $task['projet_id']) $filmingCandidates[] = $candidate;
+            }
+            try {
+                $sessionStmt = Database::getConnection()->prepare('SELECT s.*, i.disque_stockage AS contenu_disque, i.dossier_stockage AS contenu_dossier FROM tournage_session_items i JOIN tournage_sessions s ON s.id = i.session_id WHERE i.task_id = :task AND i.tenant_id = :tenant_item AND s.tenant_id = :tenant_session AND s.statut = \'Confirme\' ORDER BY s.id DESC LIMIT 1');
+                $sessionStmt->execute(['task' => (int) $taskId, 'tenant_item' => TenantGuard::tenantId(), 'tenant_session' => TenantGuard::tenantId()]);
+                $filmingSession = $sessionStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+                if ($filmingSession) {
+                    $itemsStmt = Database::getConnection()->prepare('SELECT i.task_id, i.disque_stockage, i.dossier_stockage, t.titre FROM tournage_session_items i JOIN taches_pipeline t ON t.id = i.task_id WHERE i.session_id = :session AND i.tenant_id = :tenant ORDER BY i.id');
+                    $itemsStmt->execute(['session' => (int) $filmingSession['id'], 'tenant' => TenantGuard::tenantId()]);
+                    $filmingSession['items'] = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
+                }
+            } catch (Throwable $ignored) { $filmingSession = null; }
+        }
         $kpiNetworkConfig = $this->getKpiNetworkConfig();
 
         $this->render('calendrier/task', [
@@ -1053,6 +1110,9 @@ class CalendrierController extends Controller {
             'taskPublicValidationLinks' => $taskPublicValidationLinks,
             'taskReadyDeliverablesForPublicValidation' => $taskReadyDeliverablesForPublicValidation,
             'requireSecondMontageVideo' => $requireSecondMontageVideo,
+            'filmingCandidates' => $filmingCandidates,
+            'filmingSession' => $filmingSession,
+            'canImportEditorial' => $this->canManageContentSetup($this->currentUser()),
             'kpiNetworkConfig' => $kpiNetworkConfig,
         ]);
     }
@@ -1152,9 +1212,10 @@ class CalendrierController extends Controller {
     private function canViewFutureContentInfo(array $user = null) {
         return UserRoles::hasAnyRole($user, ['Admin', 'CC', 'Clientele']);
     }
-    private function isSecondMontageVideoRequired() {
-        $workflowRulesConfig = (new SettingsModel())->getWorkflowRulesConfig();
-        return !empty($workflowRulesConfig['require_second_montage_video']);
+    private function isSecondMontageVideoRequired(int $projectId): bool {
+        if ($projectId <= 0) return false;
+        $policy = ValidationPolicy::project($projectId, TenantGuard::tenantId());
+        return ($policy['video_export_mode'] ?? 'single_sound') === 'with_and_without_sound';
     }
 
     private function getTaskReassignmentOptions(array $task) {
@@ -1637,6 +1698,15 @@ class CalendrierController extends Controller {
             }
         }
         $files = $this->processUploads('fichiers_livres', ['png','jpg','jpeg','pdf','psd','psb','mp4','mov','zip'], $task['fichiers_livres'] ?? null);
+        if (($task['type_livrable'] ?? '') === 'Video') {
+            $files = $this->processUploads('video_with_sound', ['mp4','mov'], $files, 'video_with_sound');
+            $files = $this->processUploads('video_without_sound', ['mp4','mov'], $files, 'video_without_sound');
+            $files = $this->processUploads('video_rush', ['mp4','mov'], $files, 'video_rush');
+        }
+        foreach ((array) ($_POST['file_roles'] ?? []) as $fileIndex => $fileRole) {
+            $role = (string) $fileRole;
+            if (isset($files[$fileIndex]) && in_array($role, ['video_with_sound','video_without_sound','video_rush'], true)) $files[$fileIndex]['role'] = $role;
+        }
         if ($isCarouselProduction) $files = array_merge($files, $this->processCarouselPageUploads($task));
         $this->validateTaskFiles($task, $status, $files);
         $this->validateFinalApprovalRequirements($task, $status, $validationDecision);
@@ -1808,6 +1878,7 @@ class CalendrierController extends Controller {
             if ($relativePath === '' || !in_array($extension, ['jpg', 'jpeg', 'png', 'mp4'], true)) {
                 continue;
             }
+            if ($extension === 'mp4' && ($file['role'] ?? '') !== 'video_with_sound') continue;
             $absolutePath = UPLOADS_PATH . '/' . str_replace('\\', '/', $relativePath);
             if (!is_file($absolutePath)) {
                 continue;
@@ -1854,6 +1925,7 @@ class CalendrierController extends Controller {
         if ($needsInstagramJpeg) {
             throw new RuntimeException('Instagram exige une image. Ajoutez un fichier JPG ou PNG dans la production du contenu.');
         }
+        if (($task['type_livrable'] ?? '') === 'Video') throw new RuntimeException('Aucun export vidéo « avec son » n’est prêt pour la publication. Classez ou ajoutez le bon export dans la tâche Montage.');
         return '';
     }
 
@@ -2052,7 +2124,7 @@ class CalendrierController extends Controller {
         return 'A faire';
     }
 
-    private function processUploads($field, array $allowedExtensions, $existingValue) {
+    private function processUploads($field, array $allowedExtensions, $existingValue, $role = '') {
         $existing = $this->decodeFiles($existingValue);
         if (!isset($_FILES[$field])) {
             return $existing;
@@ -2099,6 +2171,7 @@ class CalendrierController extends Controller {
                 'size' => (int) ($sizes[$index] ?? 0),
                 'uploaded_at' => date('Y-m-d H:i:s')
             ];
+            if ($role !== '') $uploaded[count($uploaded) - 1]['role'] = $role;
         }
 
         return array_values(array_merge($existing, $uploaded));
@@ -2283,8 +2356,13 @@ class CalendrierController extends Controller {
             if ($isMontage && $videoCount === 0) {
                 throw $this->taskValidationError('Pour terminer la tache Montage, charge au moins les exports video finaux.', ['fichiers_livres' => 'Ajoutez au moins un export video final (MP4/MOV).']);
             }
-            if ($isMontage && $this->isSecondMontageVideoRequired() && $videoCount < 2) {
-                throw $this->taskValidationError('Pour terminer la tache Montage, charge la version avec musique et la version sans musique.', ['fichiers_livres' => 'Deux exports video sont requis: avec musique et sans musique.']);
+            $withSound = count(array_filter($files, static function ($file) { return ($file['role'] ?? '') === 'video_with_sound'; }));
+            $withoutSound = count(array_filter($files, static function ($file) { return ($file['role'] ?? '') === 'video_without_sound'; }));
+            if ($isMontage && $withSound < 1) {
+                throw $this->taskValidationError('Identifiez l’export final avec son avant de terminer le montage.', ['fichiers_livres' => 'Classez un export comme « Avec son — publication StraX ».']);
+            }
+            if ($isMontage && $this->isSecondMontageVideoRequired((int) ($task['projet_id'] ?? 0)) && $withoutSound < 1) {
+                throw $this->taskValidationError('Le projet demande aussi un export sans son.', ['fichiers_livres' => 'Ajoutez et classez un export « Sans son ».']);
             }
             return;
         }
@@ -2428,11 +2506,16 @@ class CalendrierController extends Controller {
         }, $files);
 
         if (($deliverable['type_livrable'] ?? '') === 'Video') {
-            $videoCount = count(array_filter($extensions, static function ($extension) {
-                return in_array($extension, ['mp4', 'mov'], true);
-            }));
-            if ($videoCount < 2) {
-                throw $this->taskValidationError('Le livrable video attend une version avec musique et une version sans musique pour TikTok.', ['validation_decision' => 'Deux exports video finaux sont requis avant validation client.']);
+            $projectId = (int) ($deliverable['projet_id'] ?? 0);
+            $policy = $projectId > 0 ? ValidationPolicy::project($projectId, TenantGuard::tenantId()) : ['video_export_mode' => 'single_sound'];
+            $requiredCount = ($policy['video_export_mode'] ?? 'single_sound') === 'with_and_without_sound' ? 2 : 1;
+            $withSound = count(array_filter($files, static function ($file) { return in_array(strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION)), ['mp4','mov'], true) && ($file['role'] ?? '') === 'video_with_sound'; }));
+            $withoutSound = count(array_filter($files, static function ($file) { return in_array(strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION)), ['mp4','mov'], true) && ($file['role'] ?? '') === 'video_without_sound'; }));
+            if ($withSound < 1 || ($requiredCount === 2 && $withoutSound < 1)) {
+                $message = $requiredCount === 2
+                    ? 'Ce projet attend un export vidéo avec son et un export sans son, tous deux identifiés.'
+                    : 'Identifiez un export vidéo avec son avant de demander la validation.';
+                throw $this->taskValidationError($message, ['validation_decision' => $message]);
             }
             return;
         }

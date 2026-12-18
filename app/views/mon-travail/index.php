@@ -12,6 +12,7 @@ $bucketLabels = [
     'overdue' => 'En retard',
     'upcoming' => 'À venir',
     'done' => 'Terminées',
+    'failed' => 'Non réalisées',
     'todo' => 'À faire et en cours',
     'corrections' => 'Corrections demandées',
     'approvals' => 'Validations attendues',
@@ -20,11 +21,11 @@ $bucketLabels = [
     'history' => 'Mois précédents',
 ];
 $counts = $work['counts'] ?? [];
-$tabs = ['today', 'overdue', 'upcoming', 'done', 'corrections', 'approvals', 'blocked', 'history'];
+$tabs = ['today', 'overdue', 'upcoming', 'done', 'failed', 'corrections', 'approvals', 'blocked', 'history'];
 if ($canTeamScope) $tabs[] = 'unassigned';
 $title = $bucketLabels[$bucket] ?? 'Aujourd’hui';
 $statusLabel = static function ($status) {
-    $labels = ['A faire' => 'À faire', 'En cours' => 'En cours', 'Terminee' => 'Terminée', 'Bloquee' => 'Bloquée', 'Annulee' => 'En correction'];
+    $labels = ['A faire' => 'À faire', 'En cours' => 'En cours', 'Terminee' => 'Terminée', 'Echouee' => 'Non réalisée', 'Bloquee' => 'Bloquée', 'Annulee' => 'En correction'];
     return $labels[$status] ?? (string) $status;
 };
 ?>
@@ -34,7 +35,7 @@ $statusLabel = static function ($status) {
     <div>
         <span class="eyebrow">VOTRE FILE DE TRAVAIL</span>
         <p>Retrouvez les actions, corrections et validations qui demandent votre attention.</p>
-        <p class="work-date-note">La file courante privilégie le calendrier actif. Les tâches des mois précédents restent consultables dans « Mois précédents ».</p>
+        <p class="work-date-note">Les tâches apparaissent à l’approche de leur échéance. Le mois terminé reste dans la file pendant 7 jours; ensuite, les tâches restées à faire passent en « Non réalisées ». Tout reste consultable dans « Mois précédents ».</p>
     </div>
     <a class="button secondary" href="<?= $h(route_url('/')) ?>">Accueil</a>
 </section>

@@ -14,7 +14,7 @@ class SettingsController extends Controller {
     }
 
     public function index() {
-        $availableSections = ['defaults', 'types', 'kpi', 'appearance', 'wcag', 'permissions', 'overrides', 'integrations', 'apis'];
+        $availableSections = ['workflow', 'defaults', 'types', 'kpi', 'appearance', 'wcag', 'permissions', 'overrides', 'integrations', 'apis'];
         $activeSection = trim((string) ($_GET['section'] ?? $_POST['section'] ?? ''));
         if (!in_array($activeSection, $availableSections, true)) {
             $activeSection = '';
@@ -111,14 +111,14 @@ class SettingsController extends Controller {
                     $this->flash('success', 'Objectifs de contenu mis a jour.');
                     $activeSection = 'types';
                 } elseif ($action === 'save_validation_policy') {
-                    $this->requirePermission('settings.manage'); ValidationPolicy::saveDefaults($_POST); $this->flash('success','Responsable interne par défaut et règle du brief enregistrés. Les validations internes/client restent configurées par projet.'); $activeSection='defaults';
+                    $this->requirePermission('settings.manage'); ValidationPolicy::saveDefaults($_POST); $this->flash('success','Responsable interne par défaut et règle du brief enregistrés. Les validations internes/client restent configurées par projet.'); $activeSection='workflow';
                 } elseif ($action === 'save_workflow_rules') {
                     $this->requirePermission('settings.manage');
                     $this->settingsModel->saveWorkflowRulesConfig([
                         'require_second_montage_video' => !empty($_POST['require_second_montage_video']),
                     ]);
                     $this->flash('success', 'Regles workflow video mises a jour.');
-                    $activeSection = 'types';
+                    $activeSection = 'workflow';
                 } elseif ($action === 'save_kpi_networks_config') {
                     $this->requirePermission('settings.manage');
                     $this->settingsModel->saveKpiNetworksConfigFromJson($_POST['kpi_networks_config_json'] ?? '');

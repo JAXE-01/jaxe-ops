@@ -1691,7 +1691,7 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
                 li.titre,
                 li.type_livrable,
                 li.date_prevue,
-                (SELECT MIN(due_task.deadline) FROM taches_pipeline due_task WHERE due_task.livrable_item_id=li.id AND due_task.type_tache IN ('Brief','Script','Production','Tournage','Montage') AND due_task.deadline IS NOT NULL AND due_task.statut NOT IN ('Terminee','Annulee')) AS echeance_production,
+                (SELECT MIN(due_task.deadline) FROM taches_pipeline due_task WHERE due_task.livrable_item_id=li.id AND due_task.type_tache IN ('Brief','Script','Production','Tournage','Montage') AND due_task.deadline IS NOT NULL AND due_task.statut NOT IN ('Terminee','Annulee','Echouee')) AS echeance_production,
                 COALESCE(
                     (SELECT MAX(DATE(spt.published_at)) FROM contenus pub_ct JOIN social_publications sp ON sp.content_id=pub_ct.id JOIN social_publication_targets spt ON spt.publication_id=sp.id WHERE pub_ct.livrable_item_id=li.id AND spt.status='Published' AND spt.published_at IS NOT NULL),
                     (SELECT MAX(cc.date_publication) FROM contenus legacy_ct JOIN calendrier_contenus cc ON cc.contenu_id=legacy_ct.id WHERE legacy_ct.livrable_item_id=li.id AND cc.statut='Publie' AND cc.date_publication IS NOT NULL)

@@ -50,13 +50,13 @@ class PipelineService {
                 'plan_mensuel_id' => $planId,
                 'livrable_item_id' => null,
                 'parent_task_id' => $strategyId,
-                'titre' => 'Calendrier du mois ' . $monthWithArticle,
+                'titre' => 'Importer le calendrier et les briefs/scripts du mois ' . $monthWithArticle,
                 'type_tache' => 'Calendrier',
                 'auteur_id' => $project['charge_compte_id'],
                 'statut' => 'Bloquee',
                 'deadline' => self::formatDate(clone $period, -7),
                 'ordre_pipeline' => 2,
-                'notes' => 'Planifier les publications, valider les canaux et les deadlines du mois.'
+                'notes' => 'Tache mensuelle unique pour importer ou mettre a jour le calendrier, les fiches contenu et les briefs/scripts. Les taches individuelles restent disponibles pour le travail detaille.'
             ]);
 
             $interactionId = self::ensureTask($pdo, [
@@ -321,7 +321,7 @@ class PipelineService {
 
         $update = $pdo->prepare('UPDATE taches_pipeline SET statut = :statut WHERE id = :id');
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            if (in_array((string) $row['statut'], ['En cours', 'Terminee', 'Annulee'], true)) {
+            if (in_array((string) $row['statut'], ['En cours', 'Terminee', 'Annulee', 'Echouee'], true)) {
                 continue;
             }
 
@@ -908,7 +908,7 @@ class PipelineService {
         if ($existing) {
             if(CadenceRevision::hasHistory($pdo,(int)$data['projet_id']))return (int)$existing['id'];
             $currentStatus = $existing['statut'];
-            $statusToKeep = in_array($currentStatus, ['En cours', 'Terminee', 'Annulee'], true) ? $currentStatus : $data['statut'];
+            $statusToKeep = in_array($currentStatus, ['En cours', 'Terminee', 'Annulee', 'Echouee'], true) ? $currentStatus : $data['statut'];
             $existingAuthorId = (int) ($existing['auteur_id'] ?? 0);
             $authorToKeep = $existingAuthorId > 0 ? $existingAuthorId : $data['auteur_id'];
             $update = $pdo->prepare('UPDATE taches_pipeline

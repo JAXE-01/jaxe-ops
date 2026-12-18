@@ -83,4 +83,10 @@ Sur cPanel, configurez une tâche cron quotidienne avec une commande de ce type 
 /usr/local/bin/php /home/UTILISATEUR/public_html/jaxe-ops/scripts/maintain_editorial_assets.php --apply
 ```
 
+Une seconde tâche cron quotidienne clôt les tâches non bloquées restées ouvertes plus de sept jours après la fin de leur mois éditorial. Elle conserve les lignes et leurs pièces jointes, et laisse les tâches bloquées à part. Appliquez d’abord la migration `20261218_001_expired_workflow_tasks.sql`, puis configurez :
+
+```cron
+15 2 * * * /usr/local/bin/php /home/UTILISATEUR/public_html/jaxe-ops/scripts/expire_monthly_work.php >> /home/UTILISATEUR/public_html/jaxe-ops/storage/logs/expire-monthly-work.log 2>&1
+```
+
 Adaptez le chemin de PHP et le chemin du projet à l’hébergement. Pour examiner le rapport sans suppression, exécutez la même commande sans `--apply`.

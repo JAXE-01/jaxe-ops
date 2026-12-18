@@ -12,8 +12,8 @@ class DashboardModel extends Model {
             'projets'=>$this->scalarPrepared("SELECT COUNT(*) FROM projets p JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')",$params),
             'abonnements'=>$this->scalarPrepared("SELECT COUNT(*) FROM projets p JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND p.type_projet IN ('Abonnement mensuel','Abonnement mixte')",$params),
             'sea'=>$this->scalarPrepared("SELECT COUNT(*) FROM projets p JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND p.type_projet='SEA ponctuel'",$params),
-            'taches_en_retard'=>$this->scalarPrepared("SELECT COUNT(*) FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND tp.statut NOT IN ('Terminee','Annulee','Bloquee') AND tp.deadline<CURDATE()",$params),
-            'taches_a_faire'=>$this->scalarPrepared("SELECT COUNT(*) FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND tp.statut IN ('A faire','En cours')",$params)
+            'taches_en_retard'=>$this->scalarPrepared("SELECT COUNT(*) FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND tp.statut NOT IN ('Terminee','Annulee','Bloquee','Echouee') AND tp.deadline<CURDATE()",$params),
+            'taches_a_faire'=>$this->scalarPrepared("SELECT COUNT(*) FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id WHERE ".$where." AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND tp.statut IN ('A faire','En cours') AND (tp.deadline IS NULL OR tp.deadline<=DATE_ADD(CURDATE(),INTERVAL 15 DAY))",$params)
         ];
     }
 
@@ -66,9 +66,9 @@ class DashboardModel extends Model {
     }
     public function getDelayedTasks(array $currentUser = null, $workingMonth = null) {
         $monthEnd = date('Y-m-t', strtotime((preg_match('/^\d{4}-\d{2}$/', (string) $workingMonth) ? $workingMonth : date('Y-m')) . '-01'));
-        if(UserScope::isScopedOperationalUser($currentUser))return $this->getScopedVisibleTasks(UserScope::userId($currentUser),$currentUser,"tp.statut NOT IN ('Terminee','Annulee','Bloquee') AND tp.deadline<=:month_end AND tp.deadline<CURDATE() AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')",['month_end'=>$monthEnd],10);
+        if(UserScope::isScopedOperationalUser($currentUser))return $this->getScopedVisibleTasks(UserScope::userId($currentUser),$currentUser,"tp.statut NOT IN ('Terminee','Annulee','Bloquee','Echouee') AND tp.deadline<=:month_end AND tp.deadline<CURDATE() AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')",['month_end'=>$monthEnd],10);
         $scope=AgencyAccessPolicy::clientSqlScope('c','projects','dashboard_delayed');
-        $sql="SELECT tp.id,tp.titre,tp.deadline,tp.statut,p.nom AS projet_nom,c.entreprise FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id WHERE tp.statut NOT IN ('Terminee','Annulee','Bloquee') AND tp.deadline<=:month_end AND tp.deadline<CURDATE() AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND ".$scope['sql'].' ORDER BY tp.deadline ASC LIMIT 10';
+        $sql="SELECT tp.id,tp.titre,tp.deadline,tp.statut,p.nom AS projet_nom,c.entreprise FROM taches_pipeline tp JOIN projets p ON p.id=tp.projet_id JOIN clients c ON c.id=p.client_id WHERE tp.statut NOT IN ('Terminee','Annulee','Bloquee','Echouee') AND tp.deadline<=:month_end AND tp.deadline<CURDATE() AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé') AND ".$scope['sql'].' ORDER BY tp.deadline ASC LIMIT 10';
         $params=array_merge($scope['params'],['month_end'=>$monthEnd]);$stmt=$this->db->prepare($sql);$stmt->execute($params);return $stmt->fetchAll();
     }
     public function getPhilsFocus(array $currentUser = null) {
@@ -86,12 +86,13 @@ class DashboardModel extends Model {
         $team = $team && !UserScope::isScopedOperationalUser($currentUser);
         // Keep the active queue focused on the current and future editorial
         // cycles. Older monthly work remains available through the History tab.
-        $scope = $this->myWorkScope($currentUser, $team, $bucket === 'history');
+        $scope = $this->myWorkScope($currentUser, $team, in_array($bucket, ['history', 'failed'], true));
         $counts = $this->myWorkCounts($scope);
         if ($bucket !== 'history') {
             $historyScope = $this->myWorkScope($currentUser, $team, true);
             $historyCounts = $this->myWorkCounts($historyScope);
             $counts['history'] = (int) ($historyCounts['history'] ?? 0);
+            $counts['failed'] = (int) ($historyCounts['failed'] ?? 0);
         }
         $rows = $this->myWorkRows($scope, $bucket, $sort);
         return ['tasks' => $rows, 'counts' => $counts, 'scope' => $team ? 'team' : 'personal'];
@@ -105,13 +106,19 @@ class DashboardModel extends Model {
 
     private function myWorkScope(array $currentUser, bool $team, bool $history = false): array {
         $access = AgencyAccessPolicy::clientSqlScope('c', 'projects', 'my_work');
-        $where = [
-            "COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')",
-            $access['sql'],
-        ];
+        $where = [$access['sql']];
+        if (!$history) {
+            $where[] = "COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé','Archive')";
+        }
         $where[] = $history
-            ? "tp.plan_mensuel_id IS NOT NULL AND EXISTS (SELECT 1 FROM plans_mensuels old_pm WHERE old_pm.id=tp.plan_mensuel_id AND old_pm.periode_mois < DATE_FORMAT(CURDATE(), '%Y-%m-01'))"
-            : "(tp.plan_mensuel_id IS NULL OR EXISTS (SELECT 1 FROM plans_mensuels active_pm WHERE active_pm.id=tp.plan_mensuel_id AND active_pm.periode_mois >= DATE_FORMAT(CURDATE(), '%Y-%m-01')))";
+            ? "tp.plan_mensuel_id IS NOT NULL AND EXISTS (SELECT 1 FROM plans_mensuels old_pm WHERE old_pm.id=tp.plan_mensuel_id AND old_pm.periode_mois < DATE_FORMAT(CURDATE(), '%Y-%m-01') AND CURDATE() > DATE_ADD(LAST_DAY(old_pm.periode_mois), INTERVAL 7 DAY))"
+            : "(tp.plan_mensuel_id IS NULL OR EXISTS (SELECT 1 FROM plans_mensuels active_pm WHERE active_pm.id=tp.plan_mensuel_id AND (active_pm.periode_mois >= DATE_FORMAT(CURDATE(), '%Y-%m-01') OR CURDATE() <= DATE_ADD(LAST_DAY(active_pm.periode_mois), INTERVAL 7 DAY))))";
+        if (!$history) {
+            // Keep the active queue actionable: show pending work only once it
+            // is due within the next 15 days. Completed and undated tasks stay
+            // visible, and historical months remain available in their tab.
+            $where[] = "(tp.statut NOT IN ('Bloquee','A faire','En cours') OR tp.deadline IS NULL OR tp.deadline <= DATE_ADD(CURDATE(), INTERVAL 15 DAY))";
+        }
         $params = $access['params'];
         if (UserScope::isScopedOperationalUser($currentUser)) {
             $types = UserScope::allowedTaskTypes($currentUser);
@@ -147,6 +154,7 @@ class DashboardModel extends Model {
             SUM(CASE WHEN tp.statut IN ('A faire','En cours') AND (tp.deadline > CURDATE() OR tp.deadline IS NULL) THEN 1 ELSE 0 END) AS upcoming,
             SUM(CASE WHEN tp.statut IN ('A faire','En cours') THEN 1 ELSE 0 END) AS todo,
             SUM(CASE WHEN tp.statut = 'Terminee' THEN 1 ELSE 0 END) AS done,
+            SUM(CASE WHEN tp.statut = 'Echouee' THEN 1 ELSE 0 END) AS failed,
             SUM(CASE WHEN tp.statut = 'Bloquee' THEN 1 ELSE 0 END) AS blocked,
             SUM(CASE WHEN (tp.statut = 'Annulee' AND tp.type_tache IN ('Brief','Script','Production','Tournage','Montage'))
                 OR EXISTS (SELECT 1 FROM taches_pipeline rejected WHERE rejected.parent_task_id = tp.id AND rejected.validation_decision = 'Non valide') THEN 1 ELSE 0 END) AS corrections,
@@ -159,7 +167,7 @@ class DashboardModel extends Model {
         $stmt = $this->db->prepare($sql);
         $stmt->execute($scope['params']);
         $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
-        foreach (['today','overdue','upcoming','todo','done','blocked','corrections','approvals','unassigned'] as $key) {
+        foreach (['today','overdue','upcoming','todo','done','failed','blocked','corrections','approvals','unassigned'] as $key) {
             $row[$key] = (int) ($row[$key] ?? 0);
         }
         return $row;
@@ -172,6 +180,7 @@ class DashboardModel extends Model {
             'upcoming' => "tp.statut IN ('A faire','En cours') AND (tp.deadline>CURDATE() OR tp.deadline IS NULL)",
             'todo' => "tp.statut IN ('A faire','En cours')",
             'done' => "tp.statut='Terminee'",
+            'failed' => "tp.statut='Echouee'",
             'corrections' => "(tp.statut='Annulee' AND tp.type_tache IN ('Brief','Script','Production','Tournage','Montage')) OR EXISTS (SELECT 1 FROM taches_pipeline rejected WHERE rejected.parent_task_id=tp.id AND rejected.validation_decision='Non valide')",
             'approvals' => "tp.type_tache IN ('Validation interne','Validation client') AND tp.statut IN ('A faire','En cours') AND COALESCE(tp.validation_decision,'') NOT IN ('Valide','Non valide','Non requis')",
             'blocked' => "tp.statut='Bloquee'",
@@ -226,13 +235,13 @@ class DashboardModel extends Model {
             'abonnements' => count($subscriptionProjectIds),
             'sea' => count($seaProjectIds),
             'taches_en_retard' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire','En cours') AND tp.deadline < CURDATE() AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], null)),
-            'taches_a_faire' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours') AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], null)),
+            'taches_a_faire' => count($this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours') AND (tp.deadline IS NULL OR tp.deadline<=DATE_ADD(CURDATE(),INTERVAL 15 DAY)) AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], null)),
             'corrections' => count($this->getTasksToCorrect($userId, $currentUser, null))
         ];
     }
 
     private function getScopedPendingTasks($userId, array $currentUser = null) {
-        return $this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours') AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], 12);
+        return $this->getScopedVisibleTasks($userId, $currentUser, "tp.statut IN ('A faire', 'En cours') AND (tp.deadline IS NULL OR tp.deadline<=DATE_ADD(CURDATE(),INTERVAL 15 DAY)) AND COALESCE(p.statut,'Actif') NOT IN ('Suspendu','Termine','Terminé')", [], 12);
     }
 
     private function getTasksToCorrect($userId, array $currentUser = null, $limit = 10) {

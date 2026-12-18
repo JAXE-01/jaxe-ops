@@ -1,5 +1,9 @@
 <?php
 $activeSection = $activeSection ?? '';
+$validationDefaults = ValidationPolicy::defaults(TenantGuard::tenantId());
+$validationAssigneeOptions = $validationAssigneeOptions ?? [];
+$defaultInternalAssigneeId = (int) ($validationDefaults['internal_assignee_id'] ?? 0);
+$defaultInternalAssigneeLabel = $defaultInternalAssigneeId > 0 ? ($validationAssigneeOptions[(string) $defaultInternalAssigneeId] ?? 'Responsable configuré') : 'Chargé de communication du projet';
 $settingsIncompleteSections = [];
 $missingDefaults = 0;
 foreach ((array) ($projectDefaults ?? []) as $defaultValue) { if (empty($defaultValue)) { $missingDefaults++; } }
@@ -37,7 +41,7 @@ function settings_section_url($section, array $extra = []) {
 function settings_section_card($section, $label, $hint, $isActive, array $extra = []) {
     $className = 'stat-card settings-section-card' . ($isActive ? ' active' : '');
     ?>
-    <a class="<?= htmlspecialchars($className) ?>" data-settings-section="<?= htmlspecialchars($section) ?>" href="<?= htmlspecialchars(settings_section_url($section, $extra)) ?>">
+    <a class="<?= htmlspecialchars($className) ?>" data-settings-section="<?= htmlspecialchars($section) ?>" href="<?= htmlspecialchars(settings_section_url($section, $extra)) ?>" aria-current="<?= $isActive ? 'page' : 'false' ?>">
         <span class="stat-label"><?= htmlspecialchars($label) ?></span>
         <span class="stat-link"><?= htmlspecialchars($hint) ?></span>
         <?php if (!empty($GLOBALS['settingsIncompleteSections'][$section])): ?><span class="settings-incomplete-badge"><?= htmlspecialchars($GLOBALS['settingsIncompleteSections'][$section]) ?></span><?php endif; ?>
@@ -92,6 +96,50 @@ function settings_wcag_level($ratio) {
 }
 ?>
 <div class="settings-workspace">
+ <aside class="settings-secondary-sidebar" aria-label="Rubriques des paramètres">
+    <div class="settings-sidebar-head">
+        <span class="settings-sidebar-eyebrow">Configuration</span>
+        <h2>Paramètres</h2>
+        <p>Choisissez une rubrique pour afficher ses réglages.</p>
+    </div>
+    <label class="field settings-search-field" for="settings-section-search"><span>Rechercher un paramètre</span><input id="settings-section-search" type="search" data-settings-search placeholder="Validation, rôle, réseau…"></label>
+    <p class="settings-search-empty" data-settings-empty hidden>Aucune rubrique correspondante.</p>
+    <details class="settings-sidebar-group" open>
+        <summary>Workflow et équipe</summary>
+        <nav aria-label="Workflow et équipe">
+            <?php settings_section_card('workflow', 'Validation & workflow', 'Responsable interne, validation du brief et réglages du projet', $activeSection === 'workflow'); ?>
+            <?php settings_section_card('defaults', 'Rôles projet', 'Responsabilités attribuées par défaut', $activeSection === 'defaults'); ?>
+            <?php settings_section_card('types', 'Types de projet', 'Prestations, abonnements et objectifs', $activeSection === 'types'); ?>
+        </nav>
+    </details>
+    <details class="settings-sidebar-group" open>
+        <summary>Mesure et interface</summary>
+        <nav aria-label="Mesure et interface">
+            <?php settings_section_card('kpi', 'Réseaux & KPI', 'Indicateurs disponibles pour le suivi', $activeSection === 'kpi'); ?>
+            <?php settings_section_card('appearance', 'Apparence', 'Palette et préférences personnelles', $activeSection === 'appearance'); ?>
+            <?php settings_section_card('wcag', 'Contraste WCAG', 'Contrastes et priorités de correction', $activeSection === 'wcag'); ?>
+        </nav>
+    </details>
+    <?php if ($canManageSettings): ?>
+    <details class="settings-sidebar-group">
+        <summary>Accès</summary>
+        <nav aria-label="Accès">
+            <?php settings_section_card('permissions', 'Permissions par rôle', 'Matrice des accès', $activeSection === 'permissions'); ?>
+            <?php settings_section_card('overrides', 'Exceptions utilisateur', 'Surcharges individuelles', $activeSection === 'overrides', ['override_user_id' => $selectedOverrideUserId ?? 0]); ?>
+        </nav>
+    </details>
+    <?php endif; ?>
+    <?php if ($canViewIntegrations): ?>
+    <details class="settings-sidebar-group">
+        <summary>Connecteurs</summary>
+        <nav aria-label="Connecteurs">
+            <?php settings_section_card('integrations', 'Dolibarr', 'Connexion et mappings', $activeSection === 'integrations'); ?>
+            <?php settings_section_card('apis', 'Réseaux sociaux & API', 'Identifiants et journaux', $activeSection === 'apis'); ?>
+        </nav>
+    </details>
+    <?php endif; ?>
+    <a class="settings-sidebar-overview" href="<?= htmlspecialchars(route_url('/settings')) ?>">← Vue d’ensemble</a>
+ </aside>
  <div class="settings-main-pane">
 <section class="panel settings-overview-panel <?= $activeSection !== '' ? 'has-active-section' : '' ?>">
     <div class="panel-head">
@@ -139,6 +187,11 @@ function settings_wcag_level($ratio) {
             <span class="stat-link">Suppression definitive depuis la corbeille</span>
         </a>
         <?php endif; ?>
+        <a class="stat-card settings-workflow-summary" href="<?= htmlspecialchars(settings_section_url('workflow')) ?>">
+            <span class="stat-label">Validation interne</span>
+            <span class="stat-value settings-summary-value"><?= htmlspecialchars($defaultInternalAssigneeLabel) ?></span>
+            <span class="stat-link">Responsable par défaut · les règles se personnalisent dans chaque projet</span>
+        </a>
         <article class="stat-card settings-card-summary">
             <span class="stat-label">Roles projet par defaut</span>
             <div class="settings-defaults-list">
@@ -157,8 +210,9 @@ function settings_wcag_level($ratio) {
         <div class="settings-section-block">
             <h3>Réglages métier partagés</h3>
             <div class="settings-section-grid">
+                <?php settings_section_card('workflow', 'Validation & workflow', 'Responsable interne et règles de validation par projet', $activeSection === 'workflow'); ?>
                 <?php settings_section_card('defaults', 'Roles projet', 'Assignes par defaut et responsabilites client', $activeSection === 'defaults'); ?>
-                <?php settings_section_card('types', 'Types & workflow video', 'Prestations, abonnements et regles de montage video', $activeSection === 'types'); ?>
+                <?php settings_section_card('types', 'Types de projet', 'Prestations, abonnements et objectifs', $activeSection === 'types'); ?>
                 <?php settings_section_card('kpi', 'Reseaux & KPI', 'Ajouter/renommer reseaux et indicateurs de collecte', $activeSection === 'kpi'); ?>
                 <?php if ($canManageSettings): ?>
                     <?php settings_section_card('permissions', 'Permissions par role', 'Matrice centrale des acces', $activeSection === 'permissions'); ?>
@@ -381,6 +435,38 @@ usort($priorityRows, static function ($left, $right) {
 </section>
 <?php endif; ?>
 
+<?php if ($activeSection === 'workflow'): ?>
+<section class="panel settings-workflow-panel">
+    <div class="panel-head">
+        <div>
+            <span class="eyebrow">WORKFLOW</span>
+            <h2>Validation interne et règles de projet</h2>
+            <p class="panel-subtitle">Le responsable ci-dessous sert de valeur par défaut. Les validations interne/client et le nombre d’exports se règlent ensuite dans chaque projet.</p>
+        </div>
+    </div>
+    <?php if ($canManageSettings): ?>
+        <form method="post" class="form-grid settings-form-grid">
+            <input type="hidden" name="section" value="workflow">
+            <input type="hidden" name="settings_action" value="save_validation_policy">
+            <?php require __DIR__ . '/validation-policy.php'; ?>
+            <div class="form-actions"><button class="button" type="submit">Enregistrer les paramètres par défaut</button></div>
+        </form>
+    <?php else: ?>
+        <div class="info-banner">Ces paramètres sont en lecture seule pour votre rôle.</div>
+    <?php endif; ?>
+    <section class="panel inset-panel workflow-project-rules">
+        <div class="panel-head"><div><h3>Règles à définir dans chaque projet</h3><p class="panel-subtitle">Les choix projet ne changent pas les calendriers ni les décisions déjà enregistrées.</p></div></div>
+        <ul class="workflow-rules-list">
+            <li><strong>Validation interne et client :</strong> agence = les deux par défaut; entreprise = validation interne. Le projet peut remplacer ces valeurs.</li>
+            <li><strong>Responsable interne :</strong> celui choisi ci-dessus, puis le chargé de communication du projet; le projet peut sélectionner un autre responsable.</li>
+            <li><strong>Exports vidéo :</strong> un export par défaut ou deux profils attendus, configurés dans le formulaire du projet.</li>
+            <li><strong>Mode de livraison :</strong> publication et collecte, ou remise des fichiers, à choisir dans les paramètres du projet.</li>
+        </ul>
+        <a class="button secondary" href="<?= htmlspecialchars(route_url('/projet')) ?>">Ouvrir les projets et leurs règles</a>
+    </section>
+</section>
+<?php endif; ?>
+
 <?php if ($activeSection === 'defaults'): ?>
 <section class="panel">
     <div class="panel-head">
@@ -503,14 +589,6 @@ usort($priorityRows, static function ($left, $right) {
             <button class="button secondary" type="submit" onclick="return confirm('Reinitialiser les roles par defaut des projets ?');">Reinitialiser les valeurs par defaut</button>
         </form>
     <?php endif; ?>
-    <?php if ($canManageSettings): ?>
-        <form method="post" class="form-grid" style="margin-top:18px;">
-            <input type="hidden" name="section" value="defaults">
-            <input type="hidden" name="settings_action" value="save_validation_policy">
-            <?php require __DIR__ . '/validation-policy.php'; ?>
-            <button class="button" type="submit">Enregistrer le responsable et la règle du brief</button>
-        </form>
-    <?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -595,18 +673,10 @@ usort($priorityRows, static function ($left, $right) {
                 </div>
             </form>
 
-            <form method="post" class="form-grid" id="workflow-video-rule">
-                <input type="hidden" name="section" value="types">
-                <input type="hidden" name="settings_action" value="save_workflow_rules">
-                <label class="settings-checkbox">
-                    <input type="checkbox" name="require_second_montage_video" value="1" <?= !empty($workflowRulesConfig['require_second_montage_video']) ? 'checked' : '' ?>>
-                    Exiger 2 exports video en fin de tache Montage (avec musique + sans musique)
-                </label>
-                <div class="mini-text">Par defaut, cette option est desactivee: une seule video finale suffit pour valider la tache Montage.</div>
-                <div class="form-actions">
-                    <button class="button" type="submit">Enregistrer la regle de workflow video</button>
-                </div>
-            </form>
+            <div class="info-banner" id="workflow-video-rule">
+                <strong>Exports vidéo</strong><br>
+                Le nombre d’exports se règle désormais dans chaque projet, car les besoins diffèrent selon le client. Par défaut, un export final avec son est attendu. Ouvrez la modification du projet, rubrique « Validations du projet ».
+            </div>
         </div>
     <?php else: ?>
         <div class="settings-type-grid">

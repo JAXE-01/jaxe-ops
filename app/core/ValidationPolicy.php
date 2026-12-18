@@ -20,7 +20,7 @@ class ValidationPolicy {
         $accountType='';
         if($tenant>0){$q=Database::getConnection()->prepare('SELECT account_type FROM organizations WHERE tenant_id=? ORDER BY id LIMIT 1');$q->execute([$tenant]);$accountType=(string)$q->fetchColumn();}
         // Historic organizations without a recognizable type keep the safer agency defaults.
-        return ['internal'=>true,'client'=>$accountType!=='ClientCompany','brief'=>true,'internal_assignee_id'=>0];
+        return ['internal'=>true,'client'=>$accountType!=='ClientCompany','brief'=>true,'internal_assignee_id'=>0,'video_export_mode'=>'single_sound'];
     }
     public static function defaults(int $tenant): array {
         $saved=self::read(Database::getConnection(),'validation_tenant_'.$tenant)??[];
@@ -36,7 +36,7 @@ class ValidationPolicy {
     }
     public static function project(int $id,int $tenant): array {
         $value=self::read(Database::getConnection(),'validation_project_'.$tenant.'_'.$id);
-        $policy=array_merge(['inherit'=>true,'internal_assignee_id'=>0],self::defaults($tenant),$value??[]);
+        $policy=array_merge(['inherit'=>true,'internal_assignee_id'=>0,'video_export_mode'=>'single_sound'],self::defaults($tenant),$value??[]);
         if(!empty($policy['inherit'])){$defaults=self::defaults($tenant);$policy['internal']=$defaults['internal'];$policy['client']=$defaults['client'];$policy['brief']=$defaults['brief'];}
         $policy['internal_assignee_id']=max(0,(int)($value['internal_assignee_id']??0));
         return $policy;
@@ -47,7 +47,8 @@ class ValidationPolicy {
         TenantGuard::assertProject($id);
         $assignee=max(0,(int)($data['validation_internal_assignee_id']??0));
         self::validateInternalAssignee($assignee);
-        self::write($db,'validation_project_'.$tenant.'_'.$id,['inherit'=>($data['validation_mode']??'inherit')==='inherit','internal'=>!empty($data['validation_internal']),'client'=>!empty($data['validation_client']),'brief'=>!empty($data['validation_brief']),'internal_assignee_id'=>$assignee]);
+        $videoMode=(string)($data['video_export_mode']??'single_sound');if(!in_array($videoMode,['single_sound','with_and_without_sound'],true))$videoMode='single_sound';
+        self::write($db,'validation_project_'.$tenant.'_'.$id,['inherit'=>($data['validation_mode']??'inherit')==='inherit','internal'=>!empty($data['validation_internal']),'client'=>!empty($data['validation_client']),'brief'=>!empty($data['validation_brief']),'internal_assignee_id'=>$assignee,'video_export_mode'=>$videoMode]);
     }
     public static function internalAssigneeId(int $tenant,int $projectId,$projectFallback=null): int {
         $project=self::read(Database::getConnection(),'validation_project_'.$tenant.'_'.$projectId)??[];
