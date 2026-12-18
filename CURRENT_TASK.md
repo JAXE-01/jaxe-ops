@@ -37,6 +37,7 @@ Configurer plusieurs validateurs CC par défaut ou par projet, notifier uniqueme
 ## État actuel
 
 - Correctifs PHP locaux; aucune migration nouvelle requise pour ces changements (les validateurs sont stockés dans `app_settings`). Les migrations `20261218_001` à `_003` restent requises pour les fonctionnalités de workflow associées.
+- Vérification de reprise MySQL le 18 décembre : MariaDB 10.4.32 s’arrête avant démarrage car `C:\xampp\mysql\data\ibdata1` est jugé non inscriptible (`InnoDB: ... must be writable`); le port 3306 n’est pas à l’écoute. Les ACL lisibles ne montrent pas de refus explicite; aucune permission ni donnée n’a été modifiée.
 - Le studio social autonome garde son propre sélecteur de média; seuls les envois démarrés depuis la tâche Publication utilisent l’export Montage classé avec son.
 - Les uploads, le digest, les liens personnels et les avis ne sont pas encore vérifiés sur MySQL de recette. La délivrabilité dépend des réglages SMTP de l’instance.
 
@@ -45,6 +46,7 @@ Configurer plusieurs validateurs CC par défaut ou par projet, notifier uniqueme
 - MySQL local sur `127.0.0.1:3306` ne répond pas; les migrations, les statistiques multi-tenant et la session groupée ne peuvent pas être testées.
 - Les scripts de régression initialisés par `config.php` rencontrent aussi un refus d’accès sur `C:\xampp\tmp` pour les fichiers de session.
 - La cause exacte des adhésions vides doit être confirmée sur MySQL : la correction prend en charge les deux valeurs de statut, mais la base locale ne répond pas.
+- Les migrations et les parcours base ne peuvent pas être certifiés avant réparation du droit d’écriture de MariaDB/XAMPP ou restauration validée de la base de recette.
 - Aucun envoi réel d’e-mail ni aucune publication sociale n’a été exécuté.
 - La file de digest nécessite un cron toutes les cinq minutes après migration; la recette doit valider la déduplication, l’expiration, la révocation, les contacts suspendus et les erreurs SMTP incertaines.
 
