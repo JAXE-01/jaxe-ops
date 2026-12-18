@@ -15,6 +15,8 @@ Ces règles consolident le socle visuel existant de Jaxe Ops/Strax sans ajouter 
 | `public/assets/live-refresh.js` | Actualisation partielle des pages et état actif de navigation | Garder les classes visuelles et l’état accessible du lien courant synchronisés après navigation AJAX. |
 | Feuilles de style de module | Composants propres à un parcours (calendrier, publication, reporting, etc.) | N’y placer que les styles qui ne sont pas réutilisables ailleurs. |
 
+Dans l’espace Paramètres, les sous-sections sont accessibles sous le lien Paramètres de la barre latérale desktop et dans « Plus » sur mobile. La page d’accueil Paramètres conserve les cartes de découverte; les menus en double dans son contenu sont évités. Les sous-liens n’apparaissent que sur les routes Paramètres et sont filtrés par les permissions existantes.
+
 Les composants partagés déjà repérés sont les panneaux, cartes de statistiques, introductions de page, champs `.field`, boutons, messages flash, badges d’état, lignes de tâche et contrôles de navigation. Avant d’en créer un nouveau, vérifier ces classes et les feuilles chargées par le layout.
 
 ## Tokens

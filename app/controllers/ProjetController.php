@@ -13,6 +13,7 @@ class ProjetController extends CrudController {
         $this->requirePermission('projects.manage');
         $returnTo = $this->resolveReturnTo('/' . $this->module['route']);
         $options = $this->filterProjectRoleOptions($this->loadOptions());
+        $validationAssigneeOptions = $this->settingsModel->getUserOptionsByRoles(['Admin','CC']);
         $this->module['formFields']['type_projet']['options'] = $this->buildTypeOptions($this->settingsModel->getProjectTypeOptions());
         $defaultMode = !empty($options['abonnement_id']) ? 'abonnement' : 'custom';
         $defaultAssignments = $this->model->getDefaultProjectValues();
@@ -35,6 +36,7 @@ class ProjetController extends CrudController {
             'module' => $this->module,
             'record' => array_merge($defaultAssignments, ['configuration_mode' => $defaultMode], $_POST),
             'options' => $options,
+            'validationAssigneeOptions' => $validationAssigneeOptions,
             'returnTo' => $returnTo,
             'backLabel' => $this->buildBackLabel($returnTo, '/' . $this->module['route']),
             'formHint' => 'Choisissez un client, puis un forfait pour préremplir type et quotas; choisissez « Sur mesure » pour définir ces valeurs. Les dates déterminent la période du calendrier. Les rôles affectent les responsables et les règles de validation déterminent les approbations requises.'
@@ -51,6 +53,7 @@ class ProjetController extends CrudController {
 
         $returnTo = $this->resolveReturnTo('/' . $this->module['route']);
         $options = $this->filterProjectRoleOptions($this->loadOptions());
+        $validationAssigneeOptions = $this->settingsModel->getUserOptionsByRoles(['Admin','CC']);
         $this->module['formFields']['type_projet']['options'] = $this->buildTypeOptions($this->settingsModel->getProjectTypeOptions());
         $projectHasWorkflowHistory = $this->projectHasWorkflowHistory((int) $id);
         $projectPlanningInitialValues = array_intersect_key($record, array_flip(['date_debut', 'date_fin', 'type_projet', 'quota_videos_mensuel', 'quota_visuels_mensuel']));
@@ -90,6 +93,7 @@ class ProjetController extends CrudController {
             'module' => $this->module,
             'record' => $record,
             'options' => $options,
+            'validationAssigneeOptions' => $validationAssigneeOptions,
             'returnTo' => $returnTo,
             'backLabel' => $this->buildBackLabel($returnTo, '/' . $this->module['route']),
             'formHint' => 'Le calendrier est resynchronisé uniquement si les dates, le type, les quotas ou le rythme de publication changent. Les autres réglages n’entraînent pas de réorganisation des dates.',

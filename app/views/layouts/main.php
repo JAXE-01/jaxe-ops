@@ -188,6 +188,30 @@ $profileHref = route_url('/account');
 $profileMatch = [route_url('/account')];
 $settingsHref = route_url('/settings');
 $settingsMatch = [route_url('/settings'), route_url('/abonnement')];
+$settingsPath = rtrim((string) parse_url(route_url('/settings'), PHP_URL_PATH), '/');
+$isSettingsPage = rtrim((string) $currentPath, '/') === $settingsPath;
+$settingsSectionLinks = [];
+if ($isSettingsPage && $this->can('settings.view')) {
+    $sectionMap = [
+        ['id'=>'defaults','label'=>'Rôles & validations','permission'=>'settings.view'],
+        ['id'=>'types','label'=>'Types & workflow','permission'=>'settings.view'],
+        ['id'=>'kpi','label'=>'Réseaux & KPI','permission'=>'settings.view'],
+        ['id'=>'appearance','label'=>'Apparence','permission'=>'settings.view'],
+        ['id'=>'wcag','label'=>'Contraste','permission'=>'settings.view'],
+        ['id'=>'permissions','label'=>'Permissions par rôle','permission'=>'settings.manage'],
+        ['id'=>'overrides','label'=>'Exceptions utilisateur','permission'=>'settings.manage'],
+        ['id'=>'integrations','label'=>'Dolibarr','permission'=>'integrations.view'],
+        ['id'=>'apis','label'=>'Réseaux sociaux & API','permission'=>'integrations.view'],
+    ];
+    foreach ($sectionMap as $section) {
+        if (!$this->can($section['permission'])) { continue; }
+        $settingsSectionLinks[] = [
+            'label'=>$section['label'],
+            'href'=>route_url('/settings').'?section='.rawurlencode($section['id']),
+            'active'=>(string)($activeSection??'')===$section['id'],
+        ];
+    }
+}
 
 $settingsIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.9a1 1 0 0 1 .95-.7h1.5a1 1 0 0 1 .95.7l.42 1.34a7.78 7.78 0 0 1 1.33.55l1.28-.63a1 1 0 0 1 1.16.2l1.06 1.06a1 1 0 0 1 .2 1.16l-.63 1.28c.22.42.41.86.55 1.33l1.34.42a1 1 0 0 1 .7.95v1.5a1 1 0 0 1-.7.95l-1.34.42a7.78 7.78 0 0 1-.55 1.33l.63 1.28a1 1 0 0 1-.2 1.16l-1.06 1.06a1 1 0 0 1-1.16.2l-1.28-.63a7.78 7.78 0 0 1-1.33.55l-.42 1.34a1 1 0 0 1-.95.7h-1.5a1 1 0 0 1-.95-.7l-.42-1.34a7.78 7.78 0 0 1-1.33-.55l-1.28.63a1 1 0 0 1-1.16-.2L4.9 18.6a1 1 0 0 1-.2-1.16l.63-1.28a7.78 7.78 0 0 1-.55-1.33l-1.34-.42a1 1 0 0 1-.7-.95v-1.5a1 1 0 0 1 .7-.95l1.34-.42a7.78 7.78 0 0 1 .55-1.33L4.7 8.03a1 1 0 0 1 .2-1.16L5.96 5.8a1 1 0 0 1 1.16-.2l1.28.63c.42-.22.86-.41 1.33-.55l.42-1.34ZM12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 $profileIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm-8 9a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -279,6 +303,7 @@ if ($currentUser) {
             'icon' => $settingsIcon,
         ];
     }
+    foreach ($settingsSectionLinks as $sectionLink) { $mobileUtilityItems[] = $sectionLink; }
     $mobileUtilityItems[] = [
         'label' => 'Profil',
         'href' => $profileHref,
@@ -364,6 +389,13 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
                     <a class="nav-icon-button <?= is_nav_active($currentPath, $settingsMatch) ? 'active' : '' ?>" href="<?= htmlspecialchars($settingsHref) ?>" title="Parametres" aria-label="Parametres">
                         <?= $settingsIcon ?><span class="nav-utility-label">Paramètres</span>
                     </a>
+                    <?php if (!empty($settingsSectionLinks)): ?>
+                        <nav class="settings-subnav" aria-label="Sous-menus des paramètres">
+                            <?php foreach ($settingsSectionLinks as $sectionLink): ?>
+                                <a href="<?= htmlspecialchars($sectionLink['href']) ?>" class="settings-subnav-link <?= $sectionLink['active']?'active':'' ?>" <?= $sectionLink['active']?'aria-current="page"':'' ?>><?= htmlspecialchars($sectionLink['label']) ?></a>
+                            <?php endforeach; ?>
+                        </nav>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <a class="nav-icon-button <?= is_nav_active($currentPath, $profileMatch) ? 'active' : '' ?>" href="<?= htmlspecialchars($profileHref) ?>" title="Profil" aria-label="Profil">
                     <?= $profileIcon ?><span class="nav-utility-label">Mon profil</span>
@@ -435,7 +467,7 @@ $mobileHasOverflow = !empty($mobileOverflowNavItems) || !empty($mobileUtilityIte
                         </a>
                     <?php endforeach; ?>
                     <?php foreach ($mobileUtilityItems as $item): ?>
-                        <a href="<?= htmlspecialchars($item['href']) ?>" class="mobile-more-link <?= !empty($item['active']) ? 'active' : '' ?>">
+                        <a href="<?= htmlspecialchars($item['href']) ?>" class="mobile-more-link <?= !empty($item['active']) ? 'active' : '' ?> <?= isset($item['active']) && !isset($item['icon']) ? 'settings-subnav-mobile' : '' ?>">
                             <span class="mobile-nav-icon"><?= $item['icon'] ?? '' ?></span>
                             <span><?= htmlspecialchars($item['label']) ?></span>
                         </a>

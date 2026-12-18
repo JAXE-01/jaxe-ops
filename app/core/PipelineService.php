@@ -131,12 +131,15 @@ class PipelineService {
         $newEditor=self::getVideoEditorOwnerId($project);
         $oldValidationClient=self::getValidationClientOwnerId($previousProject);
         $newValidationClient=self::getValidationClientOwnerId($project);
+        $tenantStmt=$pdo->prepare('SELECT c.tenant_id FROM projets p JOIN clients c ON c.id=p.client_id WHERE p.id=?');$tenantStmt->execute([$projectId]);$tenant=(int)$tenantStmt->fetchColumn();
+        $oldValidationInternal=(int)($previousProject['_validation_internal_assignee_id']??($previousProject['charge_compte_id']??0));
+        $newValidationInternal=ValidationPolicy::internalAssigneeId($tenant,$projectId,$project['charge_compte_id']??null);
         $owners=[
             'Strategie'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
             'Calendrier'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
             'Reporting'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
             'Optimisation'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
-            'Validation interne'=>[$previousProject['charge_compte_id']??null,$project['charge_compte_id']??null],
+            'Validation interne'=>[$oldValidationInternal?:null,$newValidationInternal?:null],
             'Interactions'=>[$previousProject['cm_id']??null,$project['cm_id']??null],
             'Publication'=>[$previousProject['cm_id']??null,$project['cm_id']??null],
             'Collecte KPI'=>[$previousProject['cm_id']??null,$project['cm_id']??null],
@@ -654,7 +657,7 @@ class PipelineService {
                 'parent_task_id' => $productionId,
                 'titre' => 'Validation interne ' . strtolower($type) . ' #' . $index,
                 'type_tache' => 'Validation interne',
-                'auteur_id' => $project['charge_compte_id'],
+                'auteur_id' => ((int)($validationPolicy['internal_assignee_id']??0))?:($project['charge_compte_id']??null),
                 'statut' => 'Bloquee',
                 'deadline' => $cadenceDate?(new DateTimeImmutable($cadenceDate))->modify('-2 days')->format('Y-m-d'):self::formatDate(clone $period, ($type === 'Video' ? 5 : 4) + (($index - 1) * 7)),
                 'ordre_pipeline' => $type === 'Video' ? 6 : 5,

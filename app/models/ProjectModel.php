@@ -35,6 +35,8 @@ class ProjectModel extends CrudModel {
     public function update($id, array $data) {
         $previous=$this->getById($id);
         if(!$previous) throw new RuntimeException('Projet inaccessible.');
+        $tenant=(int)($previous['tenant_id']??TenantGuard::tenantId());
+        $previous['_validation_internal_assignee_id']=ValidationPolicy::internalAssigneeId($tenant,(int)$id,$previous['charge_compte_id']??null);
         $this->db->beginTransaction();
         try {
             $normalized=$this->normalizeProjectPayload($data);
@@ -42,9 +44,11 @@ class ProjectModel extends CrudModel {
             foreach($this->settingsModel->getProjectRoleFieldMap() as $field=>$roles){if((string)($previous[$field]??'')!==(string)($normalized[$field]??'')){$rolesChanged=true;break;}}
             $deliveryModeChanged=(string)($previous['mode_livraison']??'publication')!==(string)($normalized['mode_livraison']??'publication');
             $result=parent::update($id,$normalized); EditorialCadence::save($this->db,(int)$id,$data); ValidationPolicy::saveProject((int)$id,$data);
+            $newValidationAssigneeId=ValidationPolicy::internalAssigneeId($tenant,(int)$id,$normalized['charge_compte_id']??null);
+            $validationAssigneeChanged=(int)$previous['_validation_internal_assignee_id']!==$newValidationAssigneeId;
             if(isset($data['social_pages_present'])) ProjectSocialPages::save((int)$id,(int)$data['client_id'],(array)($data['social_page_ids']??[]));
             elseif(isset($data['client_id'])&&(int)$data['client_id']!==(int)$previous['client_id']) ProjectSocialPages::save((int)$id,(int)$data['client_id'],[]);
-            if($rolesChanged)PipelineService::syncProjectAssignees((int)$id,$previous);
+            if($rolesChanged||$validationAssigneeChanged)PipelineService::syncProjectAssignees((int)$id,$previous);
             if($deliveryModeChanged)PipelineService::syncProjectDeliveryMode((int)$id);
             $this->db->commit();return $result;
         } catch(Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}

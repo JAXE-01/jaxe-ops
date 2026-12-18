@@ -92,24 +92,6 @@ function settings_wcag_level($ratio) {
 }
 ?>
 <div class="settings-workspace">
- <aside class="settings-secondary-sidebar" aria-label="Navigation des paramètres">
-  <div class="settings-sidebar-head"><span class="settings-sidebar-eyebrow">Configuration</span><h2>Paramètres</h2><p>Sélectionnez une rubrique pour afficher ses options.</p><label class="settings-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Rechercher un paramètre" aria-label="Rechercher dans les paramètres" data-settings-search><kbd>Ctrl K</kbd></label><small class="settings-search-empty" data-settings-empty hidden>Aucune rubrique correspondante.</small></div>
-  <details class="settings-sidebar-group" open><summary>Réglages métier partagés</summary><nav>
-   <?php settings_section_card('defaults', 'Rôles projet', 'Équipe et responsabilités par défaut', $activeSection === 'defaults'); ?>
-   <?php settings_section_card('types', 'Types & workflow vidéo', 'Prestations et règles de production', $activeSection === 'types'); ?>
-   <?php settings_section_card('kpi', 'Réseaux & KPI', 'Indicateurs et collecte', $activeSection === 'kpi'); ?>
-   <?php if ($canManageSettings): ?><?php settings_section_card('permissions', 'Permissions par rôle', 'Matrice des accès', $activeSection === 'permissions'); ?><?php settings_section_card('overrides', 'Surcharges utilisateur', 'Exceptions individuelles', $activeSection === 'overrides', ['override_user_id' => $selectedOverrideUserId ?? 0]); ?><?php endif; ?>
-  </nav></details>
-  <details class="settings-sidebar-group" open><summary>Interface et préférences</summary><nav>
-   <?php settings_section_card('appearance', 'Apparence', 'Couleurs et aperçu du calendrier', $activeSection === 'appearance'); ?>
-   <?php settings_section_card('wcag', 'Contraste WCAG', 'Accessibilité de la palette', $activeSection === 'wcag'); ?>
-  </nav></details>
-  <?php if ($canViewIntegrations): ?><details class="settings-sidebar-group" open><summary>Connecteurs & API</summary><nav>
-   <?php settings_section_card('integrations', 'Dolibarr', 'Connexion et mappings', $activeSection === 'integrations'); ?>
-   <?php settings_section_card('apis', 'Réseaux sociaux', 'OAuth, webhooks et publication', $activeSection === 'apis'); ?>
-  </nav></details><?php endif; ?>
-  <?php if ($activeSection !== ''): ?><a class="settings-sidebar-overview" href="<?= htmlspecialchars(route_url('/settings')) ?>">← Vue d’ensemble</a><?php endif; ?>
- </aside>
  <div class="settings-main-pane">
 <section class="panel settings-overview-panel <?= $activeSection !== '' ? 'has-active-section' : '' ?>">
     <div class="panel-head">
@@ -521,6 +503,14 @@ usort($priorityRows, static function ($left, $right) {
             <button class="button secondary" type="submit" onclick="return confirm('Reinitialiser les roles par defaut des projets ?');">Reinitialiser les valeurs par defaut</button>
         </form>
     <?php endif; ?>
+    <?php if ($canManageSettings): ?>
+        <form method="post" class="form-grid" style="margin-top:18px;">
+            <input type="hidden" name="section" value="defaults">
+            <input type="hidden" name="settings_action" value="save_validation_policy">
+            <?php require __DIR__ . '/validation-policy.php'; ?>
+            <button class="button" type="submit">Enregistrer le responsable et la règle du brief</button>
+        </form>
+    <?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -605,7 +595,7 @@ usort($priorityRows, static function ($left, $right) {
                 </div>
             </form>
 
-            <form method="post" class="form-grid"><input type="hidden" name="section" value="types"><input type="hidden" name="settings_action" value="save_validation_policy"><?php require __DIR__ . '/validation-policy.php'; ?><button class="button" type="submit">Enregistrer les validations</button></form><form method="post" class="form-grid" id="workflow-video-rule">
+            <form method="post" class="form-grid" id="workflow-video-rule">
                 <input type="hidden" name="section" value="types">
                 <input type="hidden" name="settings_action" value="save_workflow_rules">
                 <label class="settings-checkbox">

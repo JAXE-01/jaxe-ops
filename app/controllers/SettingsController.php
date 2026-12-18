@@ -111,7 +111,7 @@ class SettingsController extends Controller {
                     $this->flash('success', 'Objectifs de contenu mis a jour.');
                     $activeSection = 'types';
                 } elseif ($action === 'save_validation_policy') {
-                    $this->requirePermission('settings.manage'); ValidationPolicy::saveDefaults($_POST); $this->flash('success','Règles de validation enregistrées pour les nouveaux contenus.'); $activeSection='types';
+                    $this->requirePermission('settings.manage'); ValidationPolicy::saveDefaults($_POST); $this->flash('success','Responsable interne par défaut et règle du brief enregistrés. Les validations internes/client restent configurées par projet.'); $activeSection='defaults';
                 } elseif ($action === 'save_workflow_rules') {
                     $this->requirePermission('settings.manage');
                     $this->settingsModel->saveWorkflowRulesConfig([
@@ -261,6 +261,7 @@ class SettingsController extends Controller {
             'reportingMetricCount' => $reportingModel->countAll(),
             'userOptions' => $allUserOptions,
             'defaultRoleOptions' => $defaultRoleOptions,
+            'validationAssigneeOptions' => $this->settingsModel->getUserOptionsByRoles(['Admin','CC']),
             'projectDefaults' => $projectDefaults,
             'activeSection' => $activeSection,
             'projectTypeOptions' => $projectTypeOptions,

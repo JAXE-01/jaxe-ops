@@ -260,8 +260,8 @@ th {
 /* Settings two-pane workspace */
 .settings-workspace {
   display: grid;
-  grid-template-columns: 286px minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   align-items: start;
   max-width: 1540px;
   width: 100%;
@@ -317,17 +317,28 @@ th {
 .settings-sidebar-overview { display: block; margin-top: 12px; padding: 10px 11px; border-radius: 10px; color: #315f88; background: #f2f6fa; font-size: .78rem; font-weight: 750; text-decoration: none; }
 .settings-main-pane { min-width: 0; display: grid; gap: 18px; }
 .settings-main-pane > .panel { margin: 0; width: 100%; }
+.settings-subnav { display:grid; gap:3px; margin:3px 0 8px 32px; padding-left:10px; border-left:1px solid rgba(255,255,255,.14); }
+.settings-subnav-link { display:block; min-height:34px; padding:8px 10px; border-radius:8px; color:var(--sidebar-muted); font-size:.76rem; line-height:1.25; text-decoration:none; }
+.settings-subnav-link:hover,.settings-subnav-link:focus-visible { color:#fff; background:rgba(255,255,255,.07); }
+.settings-subnav-link.active { color:#fff; background:rgba(94,167,224,.16); font-weight:750; }
+.settings-subnav-link:focus-visible { outline:2px solid var(--sidebar-accent); outline-offset:2px; }
 .settings-overview-panel.has-active-section { display: none; }
 .settings-overview-panel .settings-section-groups { display: none; }
 .settings-overview-panel > .info-banner:last-child { display: none; }
 
 @media (max-width: 1180px) {
- .settings-workspace { grid-template-columns: 1fr; }
+ .settings-workspace { grid-template-columns: minmax(0,1fr); }
  .settings-secondary-sidebar { position: static; max-height: none; }
  .settings-secondary-sidebar { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
  .settings-sidebar-head { grid-column: 1 / -1; }
  .settings-sidebar-group { border: 1px solid #e6ebf1; border-radius: 12px; padding: 0 7px; }
  .settings-sidebar-overview { grid-column: 1 / -1; }
+}
+@media (min-width:981px) and (max-width:1366px) {
+ body .shell-header.shell-header-unified:not(:hover):not(:focus-within) .settings-subnav { display:none!important; }
+}
+@media (max-width:980px) {
+ .mobile-more-link.settings-subnav-mobile { padding-left:28px; font-size:.82rem; }
 }
 @media (max-width: 760px) {
  .settings-secondary-sidebar { display: block; }
