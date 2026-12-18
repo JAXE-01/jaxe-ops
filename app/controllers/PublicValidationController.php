@@ -17,31 +17,24 @@ class PublicValidationController extends Controller {
 
         try {
             if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-                $submission = $this->calendrierModel->applyPublicValidationDecision(
+                $submission = $this->calendrierModel->applyPublicValidationOpinion(
                     $token,
+                    (string) ($_POST['reviewer_proof'] ?? ''),
                     (int) ($_POST['task_id'] ?? 0),
                     (string) ($_POST['decision'] ?? ''),
                     (string) ($_POST['comment'] ?? ''),
-                    $_POST['note_sur_10'] ?? null
+                    $_POST['note_sur_10'] ?? null,
                 );
-
-                $typedEmail = trim((string) ($_POST['client_email'] ?? ''));
-                if ($typedEmail !== '' && filter_var($typedEmail, FILTER_VALIDATE_EMAIL)) {
-                    $submission['client_email'] = $typedEmail;
-                }
-                $submission['public_url'] = route_url('/public-validation/index/' . $token);
-
-                $mailResult = EmailNotificationService::sendPublicValidationNotifications($submission);
                 $_SESSION['public_validation_confirmation'] = [
                     'submission' => $submission,
-                    'mail' => $mailResult,
+                    'mail' => [],
                 ];
 
                 header('Location: ' . route_url('/public-validation/confirmation/' . $token));
                 exit;
             }
 
-            $workspace = $this->calendrierModel->getPublicValidationWorkspace($token);
+            $workspace = $this->calendrierModel->getPublicValidationWorkspace($token, (string) ($_GET['reviewer'] ?? ''));
             if (!$workspace) {
                 http_response_code(404);
                 echo 'Lien invalide ou expire.';
@@ -52,6 +45,7 @@ class PublicValidationController extends Controller {
                 'pageTitle' => 'Validation client',
                 'workspace' => $workspace,
                 'token' => $token,
+                'reviewerProof' => (string) ($_GET['reviewer'] ?? ''),
             ]);
         } catch (Throwable $exception) {
             http_response_code(400);

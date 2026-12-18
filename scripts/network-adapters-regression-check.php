@@ -17,7 +17,7 @@ $networkPublisher=file_get_contents(__DIR__.'/../app/helpers/NetworkPublisherSer
 $collector=file_get_contents(__DIR__.'/../app/helpers/SocialMetricsCollectorService.php');
 $socialModel=file_get_contents(__DIR__.'/../app/models/SocialPublishingModel.php');
 $destinationView=file_get_contents(__DIR__.'/../app/views/social-publishing/destinations.php');
-foreach(["'linkedin','youtube'=>NetworkPublisherService::publish",'YOUTUBE_PRIVACY_STATUS','upload/youtube/v3/videos']as$needle)adapterCheck(str_contains($publisher.$networkPublisher,$needle),'Publisher missing '.$needle);
+foreach(["'linkedin'=>NetworkPublisherService::publish",'YOUTUBE_PRIVACY_STATUS','upload/youtube/v3/videos','CURLOPT_READFUNCTION','Content-Range: bytes ']as$needle)adapterCheck(str_contains($publisher.$networkPublisher,$needle),'Publisher missing '.$needle);
 foreach(['collectLinkedIn','collectYouTube','collectTikTok','viewCount','reactionSummaries','view_count']as$needle)adapterCheck(str_contains($collector,$needle),'Collector missing '.$needle);
 foreach(['image/jpeg','image_url','instagram_content_publish']as$needle)adapterCheck(str_contains($publisher.$socialModel,$needle),'Instagram image publishing guard missing '.$needle);
 adapterCheck(str_contains($networkPublisher,'LinkedIn est activé pour les publications texte.'),'LinkedIn media limitation must be visible in the adapter');

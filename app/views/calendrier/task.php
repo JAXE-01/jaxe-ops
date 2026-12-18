@@ -937,7 +937,7 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
             <div class="panel-head">
                 <div>
                     <h2>Generation de lien client</h2>
-                    <p class="panel-subtitle">Genere un lien public de validation directement depuis cette etape.</p>
+                    <p class="panel-subtitle">Ce lien sert à consulter les livrables et peut être révoqué. Pour transmettre un avis attribué, utilisez le lien personnel envoyé dans le digest client après la validation interne.</p>
                 </div>
             </div>
 
@@ -1080,6 +1080,17 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
                     </div>
                     <div class="form-actions"><button class="button" type="submit" name="manager_action" value="confirm_filming_session">Confirmer la session et terminer les tournages sélectionnés</button></div>
                 </form>
+            </section>
+        <?php endif; ?>
+        <?php if ($taskType === 'Validation client'): ?>
+            <section class="panel inset-panel" aria-labelledby="client-opinions-heading">
+                <h3 id="client-opinions-heading">Avis des contacts clients</h3>
+                <p class="panel-subtitle">Les avis sont consultatifs. Le chargé de clientèle enregistre la décision finale ci-dessous.</p>
+                <?php if (empty($clientValidationOpinions)): ?><p class="empty-state">Aucun avis client transmis pour le moment.</p><?php else: ?>
+                    <ul class="list-plain"><?php foreach ($clientValidationOpinions as $opinion): ?>
+                        <li class="detail-card"><strong><?= htmlspecialchars((string)$opinion['reviewer_name']) ?></strong> · <?= htmlspecialchars((string)$opinion['decision']) ?> · <?= htmlspecialchars((string)$opinion['created_at']) ?><?php if ($opinion['score'] !== null): ?> · <?= (int)$opinion['score'] ?>/10<?php endif; ?><?php if (trim((string)$opinion['comment']) !== ''): ?><p><?= nl2br(htmlspecialchars((string)$opinion['comment'])) ?></p><?php endif; ?></li>
+                    <?php endforeach; ?></ul>
+                <?php endif; ?>
             </section>
         <?php endif; ?>
         <form method="post" class="form-grid" enctype="multipart/form-data" data-autosave-form="true" data-autosave-endpoint="<?= htmlspecialchars(route_url('/calendrier/task/' . (int) ($task['id'] ?? 0))) ?>" data-task-type="<?= htmlspecialchars($taskType) ?>" data-task-blocked="<?= $taskIsBlocked ? '1' : '0' ?>" <?= ($isProductionTask && !$isTournageTask) || $isDeliveryTask ? 'data-ajax-upload="true"' : '' ?>>
@@ -1947,6 +1958,8 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
         if (progress) { progress.hidden = false; }
         buttons.forEach(function (button) { button.disabled = true; });
         var xhr = new XMLHttpRequest();
+        var uploadStartedAt = performance.now();
+        var browserTransferSeconds = null;
         xhr.open('POST', form.action || window.location.href, true);
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
         xhr.setRequestHeader('X-Strax-Upload', '1');
@@ -1957,12 +1970,18 @@ $guidedPercent = $guidedTotal > 0 ? (int) round(($guidedDone / $guidedTotal) * 1
             if (bar) { bar.style.width = percent + '%'; }
             if (label) { label.textContent = percent >= 100 ? '100% transféré — enregistrement en cours…' : percent + '% envoyé'; }
         });
+        xhr.upload.addEventListener('load', function () { browserTransferSeconds = (performance.now() - uploadStartedAt) / 1000; });
         xhr.addEventListener('load', function () {
             var data = null;
             try { data = JSON.parse(xhr.responseText || '{}'); } catch (ignore) {}
             if (xhr.status >= 200 && xhr.status < 300 && data && data.ok) {
                 if (bar) { bar.style.width = '100%'; }
-                if (label) { label.textContent = '100% — traitement terminé'; }
+                var browserSeconds = (browserTransferSeconds === null ? (performance.now() - uploadStartedAt) / 1000 : browserTransferSeconds).toFixed(1);
+                var serverTiming = xhr.getResponseHeader('Server-Timing') || '';
+                var serverMatch = /strax-upload;dur=([0-9.]+)/.exec(serverTiming);
+                var serverLabel = serverMatch ? ' · serveur ' + (Number(serverMatch[1]) / 1000).toFixed(1) + ' s' : '';
+                var totalSeconds = ((performance.now() - uploadStartedAt) / 1000).toFixed(1);
+                if (label) { label.textContent = 'Transfert navigateur ' + browserSeconds + ' s' + serverLabel + ' · total ' + totalSeconds + ' s'; }
                 if (window.AppUI && typeof window.AppUI.toast === 'function') { window.AppUI.toast('success', data.message || 'Fichiers envoyés.'); }
                 window.setTimeout(function () { window.location.href = data.redirect || window.location.href; }, 100);
                 return;

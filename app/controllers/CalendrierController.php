@@ -158,6 +158,12 @@ class CalendrierController extends Controller {
                         }
                     }
                     $db->commit();
+                    if ($decision === 'Valide') {
+                        foreach ($ids as $approvedTaskId) {
+                            try { (new ValidationClientDigestService())->scheduleForTask((int) $approvedTaskId); }
+                            catch (Throwable $digestException) { error_log('[validation-client-digest] task=' . (int) $approvedTaskId . ' ' . $digestException->getMessage()); }
+                        }
+                    }
                     $decisionLabel = $decision === 'Valide' ? 'validé(s)' : 'renvoyé(s) en correction';
                     $resultMessage = count($processedItems) . ' élément(s) ' . $decisionLabel . ' : ' . implode(' ; ', $processedItems);
                     $this->flash('success', $resultMessage);
@@ -795,8 +801,13 @@ class CalendrierController extends Controller {
         if ($this->isPost() && (string) ($_POST['manager_action'] ?? '') === 'send_validation_requests') {
             try {
                 $result = (new ValidationRequestService())->send($task, $this->currentUser());
-                $message = $result['tasks'] === 0 ? 'Aucun contenu prêt en attente de validation pour ce calendrier.'
-                    : $result['tasks'] . ' contenu(s) en attente : ' . $result['sent'] . ' e-mail(s) envoyé(s) aux responsables.';
+                if (!empty($result['scheduled'])) {
+                    $message = 'Demande groupée planifiée : le chargé de clientèle recevra un récapitulatif 30 minutes après la dernière validation interne.';
+                } elseif ($result['tasks'] === 0) {
+                    $message = 'Aucun contenu prêt en attente de validation pour ce calendrier.';
+                } else {
+                    $message = $result['tasks'] . ' contenu(s) en attente : ' . $result['sent'] . ' e-mail(s) envoyé(s) aux responsables.';
+                }
                 if ($result['failed']) {
                     $message .= ' ' . $result['failed'] . ' envoi(s) échoué(s).';
                     $message .= ' ' . implode(' ; ', array_unique($result['errors'])) . '.';
@@ -986,6 +997,10 @@ class CalendrierController extends Controller {
                     if (in_array((string) ($task['type_tache'] ?? ''), ['Validation interne', 'Validation client'], true)
                         && in_array((string) ($payload['validation_decision'] ?? ''), ['Valide', 'Non valide'], true)) {
                         $this->calendrierModel->recordInternalValidationDecision((int) $taskId, (string) $payload['validation_decision'], (string) ($payload['validation_commentaire'] ?? ''));
+                        if (($task['type_tache'] ?? '') === 'Validation interne' && $payload['validation_decision'] === 'Valide') {
+                            try { (new ValidationClientDigestService())->scheduleForTask((int) $taskId); }
+                            catch (Throwable $digestException) { error_log('[validation-client-digest] task=' . (int) $taskId . ' ' . $digestException->getMessage()); }
+                        }
                     }
                     if (in_array((string) ($task['type_tache'] ?? ''), ['Validation interne', 'Validation client'], true)
                         && ($payload['validation_decision'] ?? '') === 'Non valide'
@@ -1064,6 +1079,12 @@ class CalendrierController extends Controller {
             && ($canManageTaskActions || $this->can('calendar.view') || $this->isClienteleUser());
         $taskPublicValidationLinks = [];
         $taskReadyDeliverablesForPublicValidation = [];
+        $clientValidationOpinions = [];
+        if (($task['type_tache'] ?? '') === 'Validation client' && !empty($task['livrable_item_id'])) {
+            $opinionStmt = Database::getConnection()->prepare('SELECT o.reviewer_name,o.reviewer_email,o.decision,o.score,o.comment,o.created_at,c.entreprise AS client_name FROM public_validation_opinions o JOIN client_contacts cc ON cc.id=o.contact_id JOIN clients c ON c.id=o.client_id WHERE o.tenant_id=:tenant AND o.task_id=:task AND cc.tenant_id=:contact_tenant AND c.tenant_id=:client_tenant ORDER BY o.created_at DESC,o.id DESC');
+            $opinionStmt->execute(['tenant'=>TenantGuard::tenantId(),'task'=>(int)$taskId,'contact_tenant'=>TenantGuard::tenantId(),'client_tenant'=>TenantGuard::tenantId()]);
+            $clientValidationOpinions = $opinionStmt->fetchAll(PDO::FETCH_ASSOC);
+        }
         if ($canGeneratePublicValidationLink && !empty($task['plan_mensuel_id'])) {
             $taskReadyDeliverablesForPublicValidation = $this->calendrierModel->getReadyDeliverablesForClientValidation((int) $task['plan_mensuel_id']);
             $taskPublicValidationLinks = $this->calendrierModel->getPublicValidationLinksByPlan((int) $task['plan_mensuel_id']);
@@ -1109,6 +1130,7 @@ class CalendrierController extends Controller {
             'canGeneratePublicValidationLink' => $canGeneratePublicValidationLink,
             'taskPublicValidationLinks' => $taskPublicValidationLinks,
             'taskReadyDeliverablesForPublicValidation' => $taskReadyDeliverablesForPublicValidation,
+            'clientValidationOpinions' => $clientValidationOpinions,
             'requireSecondMontageVideo' => $requireSecondMontageVideo,
             'filmingCandidates' => $filmingCandidates,
             'filmingSession' => $filmingSession,
@@ -2125,6 +2147,7 @@ class CalendrierController extends Controller {
     }
 
     private function processUploads($field, array $allowedExtensions, $existingValue, $role = '') {
+        $uploadStartedAt = microtime(true);
         $existing = $this->decodeFiles($existingValue);
         if (!isset($_FILES[$field])) {
             return $existing;
@@ -2174,6 +2197,12 @@ class CalendrierController extends Controller {
             if ($role !== '') $uploaded[count($uploaded) - 1]['role'] = $role;
         }
 
+        $durationMs = (int) round((microtime(true) - $uploadStartedAt) * 1000);
+        $uploadedBytes = array_sum(array_map(static function (array $file): int { return (int) ($file['size'] ?? 0); }, $uploaded));
+        if ($uploaded) {
+            error_log('[upload-telemetry] field=' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $field) . ' files=' . count($uploaded) . ' bytes=' . $uploadedBytes . ' server_ms=' . $durationMs);
+            if (!headers_sent()) header('Server-Timing: strax-upload;dur=' . $durationMs);
+        }
         return array_values(array_merge($existing, $uploaded));
     }
 

@@ -1,6 +1,7 @@
 <?php
 $items = $workspace['items'] ?? [];
 $flash = $this->getFlash();
+$reviewer = $workspace['reviewers'][0] ?? null;
 ?>
 <section class="panel">
     <div class="panel-head">
@@ -17,6 +18,7 @@ $flash = $this->getFlash();
     <?php if (empty($items)): ?>
         <p class="empty-state">Aucun livrable disponible sur ce mois.</p>
     <?php endif; ?>
+    <?php if (!$reviewer): ?><div class="info-banner">Ce lien permet de consulter les contenus. Pour transmettre un avis, utilisez le lien personnel reçu par e-mail. Le chargé de clientèle prend et enregistre la décision finale.</div><?php else: ?><div class="info-banner">Avis transmis en tant que <?= htmlspecialchars((string)$reviewer['nom']) ?> (<?= htmlspecialchars((string)$reviewer['email']) ?>). Vos réponses ne changent pas le statut du contenu : le chargé de clientèle prend et enregistre la décision finale.</div><?php endif; ?>
 
     <?php foreach ($items as $item): ?>
         <div class="panel inset-panel">
@@ -37,15 +39,12 @@ $flash = $this->getFlash();
                 </div>
             <?php endif; ?>
 
+            <?php if (!empty($item['opinions'])): ?><section class="panel inset-panel"><h4>Avis déjà transmis</h4><ul><?php foreach ($item['opinions'] as $opinion): ?><li><strong><?= htmlspecialchars((string)$opinion['reviewer_name']) ?></strong> · <?= htmlspecialchars((string)$opinion['decision']) ?> · <?= htmlspecialchars((string)$opinion['created_at']) ?><?php if (!empty($opinion['comment'])): ?><br><?= nl2br(htmlspecialchars((string)$opinion['comment'])) ?><?php endif; ?></li><?php endforeach; ?></ul></section><?php endif; ?>
+
             <?php if (!empty($item['task_id'])): ?>
-                <form method="post" class="form-grid">
+                <?php if ($reviewer && preg_match('/^[a-f0-9]{64}$/', (string)($reviewerProof ?? ''))): ?><form method="post" class="form-grid">
+                    <input type="hidden" name="reviewer_proof" value="<?= htmlspecialchars((string)$reviewerProof) ?>">
                     <input type="hidden" name="task_id" value="<?= htmlspecialchars((string) ($item['task_id'] ?? '')) ?>">
-                    <div class="info-banner">La note sur 10 et la decision de validation sont independantes.</div>
-                    <label class="field">
-                        <span>Email client (optionnel)</span>
-                        <input type="email" name="client_email" value="<?= htmlspecialchars((string) ($_POST['client_email'] ?? ($workspace['client_email'] ?? ''))) ?>" placeholder="contact@client.com">
-                        <small class="hint">Si renseigne, un email de confirmation est envoye au client apres validation.</small>
-                    </label>
                     <label class="field">
                         <span>Decision</span>
                         <select name="decision">
@@ -62,9 +61,9 @@ $flash = $this->getFlash();
                         <textarea name="comment"><?= htmlspecialchars((string) ($item['validation_commentaire'] ?? '')) ?></textarea>
                     </label>
                     <div class="form-actions">
-                        <button class="button" type="submit">Envoyer la validation</button>
+                        <button class="button" type="submit">Transmettre mon avis</button>
                     </div>
-                </form>
+                </form><?php endif; ?>
             <?php else: ?>
                 <p class="empty-state">Tache de validation client introuvable pour ce livrable.</p>
             <?php endif; ?>

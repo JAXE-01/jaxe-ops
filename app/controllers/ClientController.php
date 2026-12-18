@@ -55,6 +55,8 @@ class ClientController extends CrudController {
         $phone = trim((string) ($_POST['telephone'] ?? ''));
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Adresse e-mail invalide.');
         if ($consents['email'] === 'Accorde' && $email === '') throw new RuntimeException('Un e-mail est requis pour enregistrer le consentement e-mail.');
+        $canValidate = !empty($_POST['can_validate']);
+        if ($canValidate && ($consents['email'] !== 'Accorde' || $email === '')) throw new RuntimeException('Un validateur client doit avoir une adresse e-mail autorisée.');
         if (in_array($consents['sms'], ['Accorde'], true) || $consents['whatsapp'] === 'Accorde') {
             if ($phone === '') throw new RuntimeException('Un téléphone est requis pour enregistrer le consentement SMS ou WhatsApp.');
         }
@@ -65,9 +67,9 @@ class ClientController extends CrudController {
         try {
             $isPrimary = !empty($_POST['is_primary']) ? 1 : 0;
             if ($isPrimary) $pdo->prepare('UPDATE client_contacts SET is_primary=0 WHERE tenant_id=:tenant AND client_id=:client')->execute(['tenant' => $tenantId, 'client' => $clientId]);
-            $insert = $pdo->prepare('INSERT INTO client_contacts (tenant_id,client_id,nom,fonction,email,telephone,is_primary,consent_email,consent_sms,consent_whatsapp,consent_updated_at,consent_source,notes,created_by) VALUES (:tenant,:client,:nom,:fonction,:email,:telephone,:primary,:email_consent,:sms_consent,:whatsapp_consent,:consent_at,:consent_source,:notes,:user)');
+            $insert = $pdo->prepare('INSERT INTO client_contacts (tenant_id,client_id,nom,fonction,email,telephone,is_primary,can_validate,consent_email,consent_sms,consent_whatsapp,consent_updated_at,consent_source,notes,created_by) VALUES (:tenant,:client,:nom,:fonction,:email,:telephone,:primary,:can_validate,:email_consent,:sms_consent,:whatsapp_consent,:consent_at,:consent_source,:notes,:user)');
             $hasConsentRecord = count(array_filter($consents, static fn($value) => $value !== 'Inconnu')) > 0;
-            $insert->execute(['tenant'=>$tenantId,'client'=>$clientId,'nom'=>$name,'fonction'=>trim((string)($_POST['fonction']??'')) ?: null,'email'=>$email ?: null,'telephone'=>$phone ?: null,'primary'=>$isPrimary,'email_consent'=>$consents['email'],'sms_consent'=>$consents['sms'],'whatsapp_consent'=>$consents['whatsapp'],'consent_at'=>$hasConsentRecord?date('Y-m-d H:i:s'):null,'consent_source'=>$consentSource ?: null,'notes'=>trim((string)($_POST['notes']??'')) ?: null,'user'=>(int)($this->currentUser()['id']??0) ?: null]);
+            $insert->execute(['tenant'=>$tenantId,'client'=>$clientId,'nom'=>$name,'fonction'=>trim((string)($_POST['fonction']??'')) ?: null,'email'=>$email ?: null,'telephone'=>$phone ?: null,'primary'=>$isPrimary,'can_validate'=>$canValidate?1:0,'email_consent'=>$consents['email'],'sms_consent'=>$consents['sms'],'whatsapp_consent'=>$consents['whatsapp'],'consent_at'=>$hasConsentRecord?date('Y-m-d H:i:s'):null,'consent_source'=>$consentSource ?: null,'notes'=>trim((string)($_POST['notes']??'')) ?: null,'user'=>(int)($this->currentUser()['id']??0) ?: null]);
             $contactId = (int) $pdo->lastInsertId();
             $consentEvent = $pdo->prepare('INSERT INTO client_contact_consent_history (tenant_id,client_id,contact_id,channel,decision,source,recorded_by) VALUES (:tenant,:client,:contact,:channel,:decision,:source,:user)');
             foreach ($consents as $channel => $decision) {

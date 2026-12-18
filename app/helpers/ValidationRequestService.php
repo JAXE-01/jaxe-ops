@@ -40,6 +40,13 @@ class ValidationRequestService {
     }
 
     public function send(array $context, array $user): array {
+        if (($context['type_tache'] ?? '') === 'Validation interne') {
+            $scheduled = (new ValidationClientDigestService())->schedulePlan(
+                (int) ($context['projet_id'] ?? 0),
+                (int) ($context['plan_mensuel_id'] ?? 0)
+            );
+            return ['sent' => 0, 'failed' => 0, 'unassigned' => 0, 'tasks' => 0, 'scheduled' => $scheduled ? 1 : 0, 'errors' => []];
+        }
         $tasks = $this->pending($context, $user);
         $result = ['sent' => 0, 'failed' => 0, 'unassigned' => 0, 'tasks' => count($tasks), 'errors' => []];
         $groups = [];

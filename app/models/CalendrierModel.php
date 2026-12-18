@@ -1531,12 +1531,12 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getPublicValidationWorkspace($token) {
+    public function getPublicValidationWorkspace($token, $reviewerProof = '') {
         $stmt = $this->db->prepare("SELECT pvl.id, pvl.plan_mensuel_id, pvl.expires_at,
             pvl.revoked_at,
                 pm.periode_mois, pm.index_mois,
                 p.id AS projet_id, p.nom AS projet_nom,
-                c.entreprise AS client_nom, c.email AS client_email
+                c.id AS client_id, c.tenant_id, c.entreprise AS client_nom, c.email AS client_email
             FROM public_validation_links pvl
             JOIN plans_mensuels pm ON pm.id = pvl.plan_mensuel_id
             JOIN projets p ON p.id = pm.projet_id
@@ -1560,6 +1560,14 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         $selectedStmt->execute(['link_id' => (int) $link['id']]);
         $selectedIds = array_map('intval', $selectedStmt->fetchAll(PDO::FETCH_COLUMN));
 
+        $link['reviewers'] = [];
+        $reviewerProof = trim((string) $reviewerProof);
+        if ($reviewerProof !== '' && preg_match('/^[a-f0-9]{64}$/', $reviewerProof)) {
+            $reviewers = $this->db->prepare("SELECT cc.id,cc.nom,cc.email FROM validation_client_digest_recipients r JOIN validation_client_digest_queue q ON q.id=r.queue_id JOIN public_validation_links pl ON pl.id=q.public_link_id JOIN client_contacts cc ON cc.id=r.client_contact_id WHERE pl.id=:link AND r.client_contact_id IS NOT NULL AND r.reviewer_token_hash=:proof AND cc.tenant_id=:tenant AND cc.client_id=:client AND cc.status='Actif' AND cc.can_validate=1 AND cc.consent_email='Accorde' LIMIT 1");
+            $reviewers->execute(['link'=>(int)$link['id'],'proof'=>hash('sha256',$reviewerProof),'tenant'=>(int)$link['tenant_id'],'client'=>(int)$link['client_id']]);
+            $link['reviewers'] = $reviewers->fetchAll(PDO::FETCH_ASSOC);
+        }
+
         $items = $this->getReadyDeliverablesForClientValidation((int) $link['plan_mensuel_id']);
         if (!empty($selectedIds)) {
             $selectedLookup = array_fill_keys($selectedIds, true);
@@ -1570,14 +1578,17 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
 
         foreach ($items as &$item) {
             $item['files'] = $this->collectPublicDeliverableFiles((int) ($item['deliverable_id'] ?? 0));
+            $opinions = $this->db->prepare('SELECT reviewer_name,decision,score,comment,created_at,updated_at FROM public_validation_opinions WHERE tenant_id=:tenant AND link_id=:link AND deliverable_item_id=:deliverable ORDER BY created_at, id');
+            $opinions->execute(['tenant'=>(int)$link['tenant_id'],'link'=>(int)$link['id'],'deliverable'=>(int)$item['deliverable_id']]);
+            $item['opinions'] = $opinions->fetchAll(PDO::FETCH_ASSOC);
         }
 
         $link['items'] = $items;
         return $link;
     }
 
-    public function applyPublicValidationDecision($token, $taskId, $decision, $comment, $score = null) {
-        $workspace = $this->getPublicValidationWorkspace($token);
+    public function applyPublicValidationOpinion($token, $reviewerProof, $taskId, $decision, $comment, $score) {
+        $workspace = $this->getPublicValidationWorkspace($token, $reviewerProof);
         if (!$workspace) {
             throw new RuntimeException('Lien public invalide ou expire.');
         }
@@ -1597,6 +1608,10 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         if (!in_array($decision, ['Valide', 'Non valide'], true)) {
             throw new RuntimeException('Decision invalide.');
         }
+        $contact = $workspace['reviewers'][0] ?? null;
+        if (!$contact) throw new RuntimeException('Ce lien de réponse est invalide, révoqué ou ne correspond plus à un contact autorisé.');
+        $reviewerName = (string) $contact['nom'];
+        $reviewerEmail = strtolower((string) $contact['email']);
 
         if ($score !== null && $score !== '') {
             $score = (int) $score;
@@ -1608,36 +1623,6 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
         }
 
         $comment = trim((string) $comment);
-        $this->logValidationDecision($workspace, $taskId, $decision, $comment, 'public');
-
-        $stmt = $this->db->prepare("UPDATE taches_pipeline
-            SET validation_decision = :decision,
-                note_sur_10 = :score,
-                validation_commentaire = :comment,
-                statut = :statut
-            WHERE id = :id
-              AND type_tache = 'Validation client'");
-        $stmt->execute([
-            'decision' => $decision,
-            'score' => $score,
-            'comment' => $comment,
-            'statut' => $decision === 'Valide' ? 'Terminee' : 'En cours',
-            'id' => $taskId,
-        ]);
-
-        if ($decision === 'Valide') {
-            PipelineService::unlockChildren($taskId);
-        }
-
-        if ($decision === 'Non valide') {
-            $deliverableStmt = $this->db->prepare('SELECT livrable_item_id FROM taches_pipeline WHERE id = :id LIMIT 1');
-            $deliverableStmt->execute(['id' => $taskId]);
-            $deliverableId = (int) $deliverableStmt->fetchColumn();
-            if ($deliverableId > 0) {
-                $this->markCreativeTaskAsInvalidForDeliverable($deliverableId);
-                $this->syncDeliverableStatus($deliverableId);
-            }
-        }
 
         $submittedItem = null;
         foreach ((array) ($workspace['items'] ?? []) as $item) {
@@ -1647,6 +1632,8 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
             }
         }
 
+        $opinionStmt = $this->db->prepare("INSERT INTO public_validation_opinions (tenant_id,link_id,client_id,contact_id,task_id,deliverable_item_id,reviewer_name,reviewer_email,decision,score,comment) VALUES (:tenant,:link,:client,:contact,:task,:deliverable,:name,:email,:decision,:score,:comment) ON DUPLICATE KEY UPDATE reviewer_name=VALUES(reviewer_name),reviewer_email=VALUES(reviewer_email),decision=VALUES(decision),score=VALUES(score),comment=VALUES(comment),updated_at=CURRENT_TIMESTAMP");
+        $opinionStmt->execute(['tenant'=>(int)$workspace['tenant_id'],'link'=>(int)$workspace['id'],'client'=>(int)$workspace['client_id'],'contact'=>(int)$contact['id'],'task'=>$taskId,'deliverable'=>(int)($submittedItem['deliverable_id']??0),'name'=>$reviewerName,'email'=>$reviewerEmail,'decision'=>$decision,'score'=>$score,'comment'=>$comment]);
         return [
             'client_name' => (string) ($workspace['client_nom'] ?? ''),
             'client_email' => (string) ($workspace['client_email'] ?? ''),
@@ -1657,6 +1644,9 @@ public function getPlanScheduledPublicationDates($planId, $excludeDeliverableId 
             'score' => $score,
             'comment' => $comment,
             'task_id' => $taskId,
+            'reviewer_name' => (string)$contact['nom'],
+            'reviewer_email' => (string)$contact['email'],
+            'final_decision_pending' => true,
         ];
     }
 

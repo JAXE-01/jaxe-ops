@@ -11,13 +11,20 @@
 - Une tâche Tournage peut confirmer une session pour plusieurs contenus du même projet et du même mois. Le disque et dossier communs peuvent être remplacés par contenu; chaque tâche conserve les métadonnées de stockage et passe au statut terminé.
 - Les fichiers vidéo acceptent les rôles `video_with_sound`, `video_without_sound` et `video_rush`. L’export « avec son » est le seul fichier vidéo sélectionné par le workflow de publication StraX. Un projet configuré avec deux exports exige aussi un fichier classé « sans son ».
 - Les e-mails de rappel d’échéances regroupent les tâches par domaine (calendrier/contenus, production visuelle, tournage/montage, validation, publication/résultats) et utilisent le gabarit HTML Strax existant.
+- L’upload YouTube utilise une session reprenable par segments de 8 Mio; l’URI de session est chiffrée en base et la progression peut reprendre après interruption. Les événements de publication conservent les durées d’initialisation et de transfert distant.
+- Les uploads de fichiers journalisent le nombre d’octets, le nombre de fichiers et la durée côté serveur. Le formulaire AJAX affiche le temps navigateur, la mesure serveur et le temps total.
+- Après une validation interne positive, une file regroupe les contenus prêts du calendrier et repousse son échéance à 30 minutes après la validation interne la plus récente. Un worker CLI traite cette file; les destinataires et résultats sont conservés par adresse.
+- Les contacts doivent être explicitement autorisés à valider et avoir consenti aux e-mails. Chaque contact reçoit une URL personnelle avec preuve non réversible stockée en base; elle est limitée aux livrables du digest et devient invalide si le lien est révoqué, expire, ou si le contact est désactivé.
+- Les avis clients enregistrent le contact, la décision, le commentaire et l’horodatage sans changer l’état du workflow. Le chargé de clientèle reste responsable de la décision finale.
+- Un lien WhatsApp prérempli est proposé uniquement avec consentement explicite et n’envoie rien automatiquement. Aucun transport de publication LinkedIn/TikTok n’est ajouté au parcours réel; LinkedIn demeure limité au texte existant et TikTok reste bloqué tant que ses habilitations et la recette du transport ne sont pas établies. Le transport de recette isolé est `scripts/fixtures/SocialProviderTestTransport.php`; il ne fait aucun appel réseau et exige `w_member_social` pour LinkedIn ainsi que l’activation produit et `video.publish` pour TikTok.
 
 ## Activation / recette requise
 
 - Appliquer `database/migrations/20261218_001_expired_workflow_tasks.sql` avant d’exécuter le script d’expiration.
 - Appliquer `database/migrations/20261218_002_monthly_import_and_filming_sessions.sql` avant d’utiliser la confirmation groupée d’un tournage. Cette migration renomme les tâches mensuelles existantes et crée les tables de session.
 - Configurer le cron quotidien documenté dans README pour `scripts/expire_monthly_work.php`. La grâce retenue est de 7 jours, au milieu de la fourchette 5–10 demandée.
-- La base MySQL locale est indisponible; migration, compteurs et formulaire projet ne sont pas validés sur MySQL.
+- Après la migration `20261218_003_resumable_upload_and_client_review.sql`, configurer le cron toutes les cinq minutes pour `scripts/send_validation_client_digests.php`.
+- La migration `20261218_003_resumable_upload_and_client_review.sql`, le worker et les liens personnels doivent encore être vérifiés sur une base MySQL de recette; la base MySQL locale est indisponible.
 - Aucun courriel ou post social réel n’a été émis pendant cette intervention.
 
 ## Capacités de publication vidéo observées
@@ -34,10 +41,7 @@
 2. Recetter le Centre d’import depuis la tâche mensuelle, avec conservation des tâches détaillées par livrable.
 3. Appliquer la migration de sessions et vérifier sur MySQL permissions, sélection multi-contenu et surcharges de stockage.
 4. Vérifier en navigateur la classification des exports et la sélection exclusive de la vidéo avec son; le studio social autonome reste à raccorder.
-5. **Uploads et connecteurs :** mesurer les temps par étape (navigateur, serveur, transfert distant); migrer YouTube vers l’upload reprenable; implémenter LinkedIn/TikTok uniquement en transport de recette et après habilitations.
-6. **Validation client différée :** après une validation interne, regrouper les contenus en attente et envoyer un digest 30 minutes après la dernière validation interne; utiliser une file/outbox idempotente, sans `sleep` HTTP. Le chargé de clientèle reste décisionnaire final.
-7. **Avis multiples :** enregistrer les retours distincts des contacts autorisés, leur identité et l’horodatage, puis donner au chargé de clientèle la décision finale. Les liens publics doivent être limités, traçables et révocables.
-8. **E-mails/WhatsApp :** harmoniser les messages par catégorie. Préparer un lien WhatsApp sans envoi tant qu’un fournisseur, le consentement et le suivi de livraison ne sont pas configurés.
+5–8. **Recette requise :** vérifier les temps d’upload navigateur/serveur, reprendre un upload YouTube interrompu sur sandbox, tester le worker après 30 minutes sur MySQL, valider l’accès par lien de contact sur plusieurs contacts, révoquer/expirer des liens, contrôler les états SMTP incertains et valider les liens WhatsApp avec consentement. Aucun e-mail ou post réel ne doit être envoyé pendant les tests.
 
 ## Références fournisseurs
 

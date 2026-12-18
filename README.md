@@ -89,4 +89,12 @@ Une seconde tâche cron quotidienne clôt les tâches non bloquées restées ouv
 15 2 * * * /usr/local/bin/php /home/UTILISATEUR/public_html/jaxe-ops/scripts/expire_monthly_work.php >> /home/UTILISATEUR/public_html/jaxe-ops/storage/logs/expire-monthly-work.log 2>&1
 ```
 
+La file des demandes groupées de validation client doit être traitée toutes les cinq minutes. Le digest n’est éligible qu’après 30 minutes sans nouvelle validation interne pour le calendrier concerné. Après application de la migration `20261218_003_resumable_upload_and_client_review.sql`, configurez :
+
+```cron
+*/5 * * * * /usr/local/bin/php /home/UTILISATEUR/public_html/jaxe-ops/scripts/send_validation_client_digests.php >> /home/UTILISATEUR/public_html/jaxe-ops/storage/logs/validation-client-digests.log 2>&1
+```
+
+Le traitement ne dort pas dans une requête Web. Les envois SMTP dont l’issue est incertaine passent en vérification manuelle pour éviter un doublon. Les avis externes utilisent un lien personnel temporaire, limité au calendrier et aux contenus du digest, révocable avec le lien public.
+
 Adaptez le chemin de PHP et le chemin du projet à l’hébergement. Pour examiner le rapport sans suppression, exécutez la même commande sans `--apply`.
